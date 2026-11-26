@@ -2087,3 +2087,10 @@ html.dark-mode .hdr-wrap-time.off {
 @media(max-width:480px){
  .hist-row.hist-row-fto .hist-points{font-size:.58rem!important}
 }
+
+/* Daily recap: secondary first-take result, only when completed. */
+.result-share-card.has-fto { aspect-ratio:auto; min-height: min(400px, 100vw); gap:10px; }
+.result-share-card.has-fto .result-share-main { transform:none; }
+.result-share-fto { position:relative; z-index:1; display:grid; gap:4px; text-align:center; border:1px solid var(--border); border-radius:7px; padding:8px; background:var(--bg3); }
+.result-share-fto span, .result-share-fto small { color:var(--dim); font-size:.62rem; line-height:1.2; }
+.result-share-fto strong { color:var(--text); font-size:1.1rem; line-height:1.15; overflow-wrap:anywhere; }

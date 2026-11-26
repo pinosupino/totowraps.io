@@ -3866,7 +3866,15 @@ function getShareResultInfo(day, dayNumber=null) {
     getInternalProjectDayNumberForDate(day?.date) ||
     getInternalProjectDayNumber();
 
+  const firstTake = day?.date ? ftoGame(ftoDate(day)) : null;
+  const firstTakeWinners = ftoWinners(firstTake);
+  const fto = firstTake?.result && isValidHMS(firstTake.result) ? {
+    name: firstTakeWinners.length ? formatNames(firstTakeWinners) : 'No Winner',
+    time: ftoFormatTime(firstTake.result),
+    points: firstTakeWinners.length ? (firstTakeWinners.length > 1 ? '+1 point each' : '+1 point') : '0 points'
+  } : null;
   return {
+    fto,
     noWinner,
     estWrap: day?.estWrap || '--:--',
     dayLabel: dayNum ? displayDayLabel(dayNum) : 'Day —',
@@ -3882,7 +3890,7 @@ function getShareResultInfo(day, dayNumber=null) {
 }
 
 function renderShareResultCard(info) {
-  return `<article class="result-share-card${info.noWinner ? ' no-winner' : ''}">
+  return `<article class="result-share-card${info.noWinner ? ' no-winner' : ''}${info.fto ? ' has-fto' : ''}">
     <div class="result-share-top">
       <div class="result-share-brand"><img src="${CUSTOM_UI_ASSETS.logoSecondary}" alt="TotoWrap Upgraded"></div>
       <div class="result-share-meta"><span>${esc(info.dayLabel)}</span><span>-</span><span>Estimated Wrap ${esc(info.estWrap)}</span></div>
@@ -3897,6 +3905,7 @@ function renderShareResultCard(info) {
         <div class="result-share-time"><span>Official Wrap</span><strong>${esc(info.wrap)}</strong></div>
       </div>
     </div>
+    ${info.fto ? `<div class="result-share-fto"><span>FIRST TAKE OF THE DAY · ${esc(info.fto.time)}</span><strong>${esc(info.fto.name)}</strong><small>${esc(info.fto.points)}</small></div>` : ''}
     <div class="result-share-bottom">
       <div class="result-share-points">${esc(info.pointsText)}</div>
       <div class="result-share-detail">${esc(info.detail)}</div>
@@ -4026,7 +4035,7 @@ async function renderShareResultBlob() {
   ctx.lineTo(1000, 168);
   ctx.stroke();
 
-  const shareMainY = 22;
+  const shareMainY = info.fto ? -54 : 22;
   canvasRoundRect(ctx, 80, 238 + shareMainY, 920, 300, 20);
   ctx.fillStyle = info.noWinner ? `rgba(${redRgb},.14)` : `rgba(${greenRgb},.12)`;
   ctx.fill();
@@ -4061,6 +4070,25 @@ async function renderShareResultBlob() {
     ctx.font = "bold 54px 'Google Sans Flex', sans-serif";
     ctx.fillText(item.value, x + 226, 696 + shareMainY);
   });
+
+  if (info.fto) {
+    canvasRoundRect(ctx, 80, 718, 920, 146, 18);
+    ctx.fillStyle = surface;
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${neutralRgb},.25)`;
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = neutral;
+    ctx.font = "bold 21px 'Google Sans Flex', sans-serif";
+    ctx.fillText(`FIRST TAKE OF THE DAY · ${info.fto.time}`, 540, 746, 840);
+    ctx.fillStyle = textColor;
+    ctx.font = "bold 42px 'Google Sans Flex', sans-serif";
+    ctx.fillText(info.fto.name, 540, 792, 840);
+    ctx.fillStyle = yellow;
+    ctx.font = "bold 22px 'Google Sans Flex', sans-serif";
+    ctx.fillText(info.fto.points, 540, 838, 840);
+  }
 
   ctx.strokeStyle = `rgba(${neutralRgb},.25)`;
   ctx.beginPath();
@@ -5358,7 +5386,7 @@ function renderFTOCard(date=ftoDate(), admin=false) {
     <div class="fto-heading"><div class="card-lbl">FIRST TAKE OF THE DAY</div><span class="fto-status">${status}</span></div>
     ${g?`<p class="mono dim">Betting closes at ${esc(ftoFormatTime(g.closeAt||'--:--'))} · ${g.bets?.length||0} predictions</p>`:'<p class="mono dim">Morning prediction game</p>'}
     ${isAdmin && !g?.result?`<div class="fto-controls"><label class="mono dim" for="fto-close">Betting closes</label><input id="fto-close" class="fto-close-input" type="text" inputmode="numeric" maxlength="8" aria-label="FTO betting closing time" placeholder="HH:MM:SS" value="${esc(g?.closeAt||'')}"><button class="btn btn-p" data-fto-action="close" data-fto-date="${esc(date)}">${g?'Update closing time':'Activate First Take of the Day'}</button></div>`:''}
-    ${g?`<div class="fto-clock-wrap"><button type="button" class="big-clock fto-time-pill ${isAdmin&&!g.result?'admin-clock-trigger':''}" ${isAdmin&&!g.result?'data-fto-action="pill" data-fto-date="'+esc(date)+'"':''} title="${isAdmin&&!g.result?'Tap to set first take':''}">${esc(g.result?ftoFormatTime(g.result):'--:--:--')}</button></div>`:''}
+    ${g?`<div class="fto-clock-wrap"><button type="button" class="big-clock fto-time-pill ${!g.result?'js-clock':''} ${isAdmin&&!g.result?'admin-clock-trigger':''}" ${isAdmin&&!g.result?'data-fto-action="pill" data-fto-date="'+esc(date)+'"':''} title="${isAdmin&&!g.result?'Tap to set first take':''}">${esc(g.result?ftoFormatTime(g.result):nowHMS())}</button></div>`:''}
     ${g?rows:''}
     ${isAdmin && g && !g.result?`<div class="fto-import-panel"><label class="mono dim" for="fto-import">Predictions · Name HH:MM or HH:MM:SS (one per line)</label><textarea id="fto-import" rows="4" placeholder="Greta 08:42:15&#10;Giulia 08:47"></textarea><button class="btn" data-fto-action="import" data-fto-date="${esc(date)}">Import / Replace Predictions</button></div>`:''}
   </div>`;
