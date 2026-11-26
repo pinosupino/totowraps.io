@@ -5526,6 +5526,18 @@ function renderFTOStats() {
 }
 [data-theme="light"] .row-time.crown-holder-gold-glow,body.light .row-time.crown-holder-gold-glow{color:#815000!important;background:linear-gradient(135deg,#fff2c6,#ffedaf)!important;text-shadow:none!important;box-shadow:0 0 0 1px rgba(198,137,12,.14),0 0 12px 2px rgba(224,168,32,.36),0 0 23px rgba(239,180,31,.18)!important}
 `;
+  style.textContent += `
+/* Floating TODAY selector and clocks: no opaque rectangular backing. */
+.today-native-tabs-layout > .today-native-tabs,
+.today-native-tabs-layout > .today-fixed-view > .today-adaptive-header,
+.today-native-tabs-layout > .fto-section-host > .fto-clock-wrap {
+ background:transparent!important;
+ border:0!important;
+ box-shadow:none!important;
+ backdrop-filter:none!important;
+ -webkit-backdrop-filter:none!important;
+}
+`;
   document.head.appendChild(style);
 })();
 // Keep the selected TODAY mode when navigating away and back.
