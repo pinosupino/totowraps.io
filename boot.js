@@ -177,6 +177,40 @@
     catch (_) { return false; }
   }
 
+  function showDerbyLoader() {
+    if (!loaderIsActive() || !bootContent) return;
+    stopPhraseRotation();
+    regularLogoLayer?.classList.remove('is-visible');
+    const stage = bootContent.querySelector('.boot-logo-stage');
+    if (stage) stage.style.visibility = 'hidden';
+    phrase.style.visibility = 'hidden';
+    for (const selector of ['[data-boot-crazy-day]', '[data-boot-chained-day]',
+                            '[data-boot-steal-day]', '.boot-special-image']) {
+      const other = bootContent.querySelector(selector);
+      if (other) other.style.visibility = 'hidden';
+    }
+    let crown = bootContent.querySelector('[data-boot-derby]');
+    if (!crown) {
+      crown = document.createElement('div');
+      crown.setAttribute('data-boot-derby', '');
+      crown.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;pointer-events:none;';
+      const img = document.createElement('img');
+      img.src = 'imgs/totowrap-derby.png';
+      img.alt = 'TotoWrap Upgraded - TotoDerby';
+      img.style.cssText = 'display:block;width:auto;height:auto;max-width:min(88vw,800px);max-height:76vh;object-fit:contain;';
+      img.onerror = () => {
+        crown.remove();
+        if (stage) stage.style.visibility = '';
+        phrase.style.visibility = '';
+        regularLogoLayer?.classList.add('is-visible');
+        if (!phraseTimer) showNextPhrase();
+      };
+      crown.appendChild(img);
+      bootContent.appendChild(crown);
+    }
+    crown.style.visibility = 'visible';
+  }
+
   function showCrownDayLoader() {
     if (!loaderIsActive() || !bootContent) return;
     stopPhraseRotation();
@@ -352,6 +386,7 @@
     if (chained) { chained.remove(); phrase.style.visibility = ''; }
     const steal = bootContent.querySelector('[data-boot-steal-day]');
     if (steal) { steal.remove(); phrase.style.visibility = ''; }
+    bootContent.querySelector('[data-boot-derby]')?.remove();
     const crown = bootContent.querySelector('[data-boot-crown-day]');
     if (crown) { crown.remove(); phrase.style.visibility = ''; }
     const stage = bootContent.querySelector('.boot-logo-stage');
@@ -426,6 +461,7 @@
 
   document.addEventListener('totowrap:chained-day-loader', showChainedDayLoader);
   document.addEventListener('totowrap:steal-day-loader', showStealDayLoader);
+  document.addEventListener('totowrap:derby-loader', showDerbyLoader);
   document.addEventListener('totowrap:crown-day-loader', showCrownDayLoader);
   document.addEventListener('totowrap:crazy-day-loader', event => {
     showCrazyDayLoader(event.detail || {});
@@ -433,7 +469,9 @@
   document.addEventListener('totowrap:regular-loader', showRegularLoader);
 
   const cachedCrazyDay = getCachedCrazyDay();
-  if (isChainedDayCached()) showChainedDayLoader();
+  let derbyCached=false;try{derbyCached=localStorage.getItem("totowrap-boot-derby")==="true";}catch(_){}
+  if (derbyCached) showDerbyLoader();
+  else if (isChainedDayCached()) showChainedDayLoader();
   else if (isStealDayCached()) showStealDayLoader();
   else if (isCrownDayCached()) showCrownDayLoader();
   else if (cachedCrazyDay) showCrazyDayLoader(cachedCrazyDay);

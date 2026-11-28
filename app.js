@@ -2680,6 +2680,7 @@ function isStealTheDay(day=S.today) {
   return day?.stealTheDay?.enabled === true;
 }
 function validateStealBets(guesses, day=S.today) {
+  if (isDerby(day)) return derbyValidate(guesses, day);
   if (!isStealTheDay(day)) return '';
   const bets = (guesses || []).filter(g => g?.time);
   if (bets.length < 3) return 'Steal the Day requires at least 3 valid bets.';
@@ -2767,6 +2768,7 @@ function calcCrazyDayPenalties(guesses, wrapHMSInput, day, noWinner=false, exclu
 }
 
 function calcWinner(guesses, wrapHMSInput, day=S.today) {
+  if (isDerby(day)) return derbyOutcome(guesses, wrapHMSInput, day);
 
   const wrapSec = wrapTimelineSec(wrapHMSInput, day);
 
@@ -2870,6 +2872,7 @@ function compactSignedPoints(value) {
 
 function todayPenaltyStatus(penalty) {
   if (!penalty?.points) return null;
+  if (penalty.reason === 'derby-team') return {cls:'b-win',text:compactSignedPoints(penalty.points)};
   if (penalty.reason === 'near-miss') return { cls: 'b-penalty', text: 'NEAR' };
   return { cls: 'b-penalty', text: compactSignedPoints(penalty.points) };
 }
@@ -3689,6 +3692,9 @@ function syncCrownDayBootLoader() {
 }
 
 function syncCrazyDayBootLoader() {
+  const derby = Object.values(getLiveGames()).some(d=>isDerby(d)&&!d.wrapTime);
+  try { if(derby) localStorage.setItem("totowrap-boot-derby","true"); else localStorage.removeItem("totowrap-boot-derby"); } catch(_) {}
+  if(derby){document.dispatchEvent(new CustomEvent("totowrap:derby-loader"));return;}
   if (syncChainedDayBootLoader()) {
     try { localStorage.removeItem(BOOT_STEAL_DAY_STORAGE_KEY); } catch (_) {}
     try { localStorage.removeItem(BOOT_CROWN_DAY_STORAGE_KEY); } catch (_) {}
@@ -3775,6 +3781,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
       </${winnerCloseTag}>
       ${bossTodayCard(t)}
       ${renderCrazyDayIndicator(t)}
+  ${derbyRecap(t)}
       ${isStealTheDay(t) ? '<div class="steal-day-indicator">STEAL THE DAY · Shared bets allowed · Winner steals 2 points</div>' : ''}
       ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder: ${esc(t.crownDay.holder)} · Neighbor win bonus +1</div>` : ''}
       
@@ -3788,7 +3795,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
           return `
           <div class="row">
             <div class="row-name" data-today-accuracy-player="${esc(g.name)}">
-	              <span>${esc(g.name)}</span>
+	              <span>${derbyDot(t,g.name)}${esc(g.name)}</span>
               ${g.time ? st.pill : ''}
             </div>
             ${g.time ? `
@@ -3814,6 +3821,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
 	    <span class="winner-pts">+${t.points} ${countWord(t.points, 'pt', 'pts')} · Wrap at ${esc(t.wrapTime)}</span>
   </${winnerCloseTag}>
   ${renderCrazyDayIndicator(t)}
+  ${derbyRecap(t)}
   ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder: ${esc(t.crownDay.holder)} · Neighbor win bonus +1</div>` : ''}
   ${fridayBanner}
   <div class="card today-scroll-card"><div class="card-lbl">Results</div>
@@ -3828,7 +3836,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
       return `
       <div class="row${isWinner ? ' golden-winner-row' : ''}">
         <div class="row-name" data-today-accuracy-player="${esc(g.name)}">
-	          <span><span${isWinner ? ' class="today-result-winner-name"' : ''}>${esc(g.name)}</span></span>
+	          <span>${derbyDot(t,g.name)}<span${isWinner ? ' class="today-result-winner-name"' : ''}>${esc(g.name)}</span></span>
           ${g.time ? st.pill : ''}
         </div>
         
@@ -3916,6 +3924,7 @@ function renderShareResultCard(info) {
 function openShareResult(day=S.today, dayNumber=null) {
   if (!IS_ADMIN || !currentUser) return;
   if (!day?.wrapTime) return;
+  if(isDerby(day)){derbyExport(day,true);return;}
   closeShareResult();
   const info = getShareResultInfo(day, dayNumber);
   _shareResultInfo = info;
@@ -4194,7 +4203,7 @@ function renderActiveTodayRows(t, sg, out, slices) {
     <div class="row today-live-bet-row${boundaryInfo ? ' row-with-boundary' : ''}${isOut ? ' territory-ended' : ''}">
       <div class="row-name row-name-stack${activeNames.has(g.name) ? ' territory-active' : ''}" data-today-accuracy-player="${esc(g.name)}">
         <div class="row-name-main">
-          <span id="name-span-${playerId}"><span class="today-live-name-text">${esc(g.name)}</span><span class="today-live-name-emoji"></span></span>
+          <span id="name-span-${playerId}"><span class="today-live-name-text">${derbyDot(t,g.name)}${esc(g.name)}</span><span class="today-live-name-emoji"></span></span>
           ${g.time ? st.pill : ''}
         </div>
       </div>
@@ -4375,6 +4384,7 @@ function renderPlayerToday() {
   ${renderBetClosePlayerCard(t)}
   ${bossTodayCard(t)}
   ${renderCrazyDayIndicator(t)}
+  ${derbyRecap(t)}
   ${renderMondayWaitingBanner(t)}
   <div class="card waiting-guesses-card">
     <p class="mono dim center">Waiting for admin to submit today's guesses…</p>
@@ -4400,6 +4410,7 @@ function renderPlayerToday() {
     ${bossTodayCard(t)}
   </div>
   ${renderCrazyDayIndicator(t)}
+  ${derbyRecap(t)}
   <div class="card today-scroll-card"><div class="card-lbl">${statusHeader}</div>
     <div class="today-scroll-list">${renderActiveTodayRows(t, sg, out, slices)}</div>
   </div>
@@ -4603,6 +4614,7 @@ function renderToday() {
       ${renderCancelLiveUnitAction(t)}
       <div class="today-adaptive-header">${clockCard}${bossTodayCard(t)}</div>
       ${renderCrazyDayIndicator(t)}
+  ${derbyRecap(t)}
       
       <div class="card today-scroll-card"><div class="card-lbl">${statusHeader}</div>
         <div class="today-scroll-list">${renderActiveTodayRows(t, sg, out, slices)}</div>
@@ -4656,6 +4668,7 @@ function renderToday() {
       ${t.betCloseAt ? `<p class="mono dim center mt8">Time left: <span class="accent" data-bet-close-countdown>--</span></p>` : ''}
     </div>
     ${renderCrazyDayIndicator(t)}
+  ${derbyRecap(t)}
     
     <div class="card">
       <div class="card-lbl">Paste ${esc(unitLabel)} Guesses</div>
@@ -4844,7 +4857,7 @@ function chainedExportImage(day=S.today) {
 }
 async function saveChainedPairs(pairs) {
   if (!IS_ADMIN || !currentUser || !S.today || S.today.wrapTime || (S.today.guesses||[]).some(g=>g.time) || (S.today.unit||'main')!=='main') return;
-  if (isStealTheDay(S.today) || isCrownDay(S.today)) {toast('Turn off Steal the Day or Crown Day before saving Chained Together pairs','err');return;}
+  if (isDerby(S.today) || isStealTheDay(S.today) || isCrownDay(S.today)) {toast('Turn off Steal the Day or Crown Day before saving Chained Together pairs','err');return;}
   const error=validateChainedPairs(pairs);
   if (error) {toast(error,'err');return;}
   if (!pairs.length) {toast('Create at least one pair','err');return;}
@@ -6749,6 +6762,8 @@ async function addHistoryPlayerBet(
 
 
 
+  const derbyError = derbyValidate([...( target.day.guesses || []).filter(g=>nameKey(g.name)!==nameKey(name)),{name:name,time:normalizedBet}], target.day);
+  if(derbyError){toast(derbyError,'err');return false;}
   const prevS = cloneState();
 
   const gameDate =
@@ -7031,6 +7046,8 @@ async function addCurrentPlayerBet(name, betTime, betDate='') {
 
 
 
+  const derbyError = derbyValidate([...( S.today.guesses || []).filter(g=>nameKey(g.name)!==nameKey(playerName)),{name:playerName,time:normalizedBet}], S.today);
+  if(derbyError){toast(derbyError,'err');return false;}
   const prevS = cloneState();
   const finalBetDate =
     normalizedDate ||
@@ -7079,6 +7096,8 @@ async function updateCurrentPlayerBet(name, betTime, betDate='') {
 
 
 
+  const derbyError = derbyValidate([...( S.today.guesses || []).filter(g=>nameKey(g.name)!==nameKey(playerName)),{name:playerName,time:normalizedBet}], S.today);
+  if(derbyError){toast(derbyError,'err');return false;}
   const prevS = cloneState();
   
   existingGuess.time = normalizedBet;
@@ -7362,7 +7381,7 @@ function readCrazyDayPenaltyInput(id) {
 }
 
 async function saveCrazyDaySettings() {
-  if (isStealTheDay(S.today) || isCrownDay(S.today)) {toast('Turn off Steal the Day or Crown Day before configuring Crazy Day','err');return;}
+  if (isDerby(S.today) || isStealTheDay(S.today) || isCrownDay(S.today)) {toast('Turn off Steal the Day or Crown Day before configuring Crazy Day','err');return;}
   if (
     !IS_ADMIN ||
     !S.today ||
@@ -9042,7 +9061,7 @@ function renderHistory() {
              data-history-unit="${historyUnit}">
           <div class="hist-summary">
             <div class="hist-main-info">
-              ${historyDayTag}
+              ${historyDayTag}${isDerby(d)?'<span class="hist-day-tag">TotoDerby</span>':''}
               ${historyUnitTag}
               ${historyShareTag('hist-title red', 'No Winner')}
             </div>
@@ -9057,6 +9076,7 @@ function renderHistory() {
               <div class="card-lbl">${historyDetailsLabel}</div>
               ${estWrapInfo}
             </div>
+            ${derbyRecap(d)}
             ${sg.map(g => {
               const slice = g.time ? slices.find(s => s.names.includes(g.name)) : null;
               const prob  = g.time ? getWinProbability(g.name, d.guesses, d) : null;
@@ -9097,7 +9117,7 @@ function renderHistory() {
          data-history-unit="${historyUnit}">
       <div class="hist-summary">
         <div class="hist-main-info">
-          ${historyDayTag}
+          ${historyDayTag}${isDerby(d)?'<span class="hist-day-tag">TotoDerby</span>':''}
           ${historyUnitTag}
           ${historyShareTag(histWinnerClass, histWinnerMarkup)}
           <span class="hist-bet mono dim" style="font-size:0.75rem">(${esc(winnerBet)})</span>
@@ -9113,6 +9133,7 @@ function renderHistory() {
           <div class="card-lbl">${historyDetailsLabel}</div>
           ${estWrapInfo}
         </div>
+        ${derbyRecap(d)}
         ${sg.map(g => {
           const isWinner = histNames.includes(g.name);
           const slice = g.time ? slices.find(s => s.names.includes(g.name)) : null;
@@ -9286,6 +9307,7 @@ function bindBossSettings() {
     if (btn.id!=='boss-switch' && btn.id!=='boss-save') return;
     const day=S.today;
     if (!day || day.wrapTime) return;
+    if(isDerby(day)){toast('Turn off TotoDerby first','err');return;}
     const previous=cloneState();
     if(btn.id==='boss-switch') {
       day.fightTheBoss=bossConfig(day)?null:{enabled:true,time:'',players:[]};
@@ -9336,7 +9358,7 @@ function bindStealDaySettings() {
     if (button.id !== 'steal-day-switch') return;
     const day = S.today;
     if (!day || day.wrapTime || (day.guesses||[]).some(g => g.time) || (day.unit||'main')!=='main') return;
-    if (!isStealTheDay(day) && (day.crazyDay?.enabled || chainedPairs(day).length || isCrownDay(day))) {
+    if (!isStealTheDay(day) && (isDerby(day) || day.crazyDay?.enabled || chainedPairs(day).length || isCrownDay(day))) {
       toast('Turn off Crazy Day and Chained Together before activating Steal the Day', 'err');return;
     }
     const previous=cloneState();
@@ -9382,7 +9404,7 @@ function bindCrownDaySettings() {
     if (button.id !== 'crown-day-switch') return;
     const day = S.today;
     if (!day || day.wrapTime || (day.guesses||[]).some(g => g.time) || (day.unit||'main')!=='main') return;
-    if (!isCrownDay(day) && (day.crazyDay?.enabled || chainedPairs(day).length || isStealTheDay(day))) {
+    if (!isCrownDay(day) && (isDerby(day) || day.crazyDay?.enabled || chainedPairs(day).length || isStealTheDay(day))) {
       toast('Turn off other Extra Rules before activating Crown Day','err');return;
     }
     const holder = isCrownDay(day) ? null : previousCrownWinner(day);
@@ -9463,6 +9485,7 @@ ${hasCurrentDay ? `
 <div class="settings-subview" ${_settingsView==='extra'?'':'hidden'}>
   ${renderCrazyDaySetupCard(S.today)}
   ${renderChainedSetupCard(S.today)}
+  ${derbySettings(S.today)}
   ${renderStealDaySetupCard(S.today)}
   ${renderCrownDaySetupCard(S.today)}
   ${renderBossSetupCard(S.today)}
@@ -9892,6 +9915,7 @@ async function savePlayer(idx) {
     S.scores[newName] = S.scores[oldName] || 0;
     delete S.scores[oldName];
     S.days.forEach(day => {
+      renameDerbyPlayer(day,oldName,newName);
       day.guesses.forEach(g => { if (g.name === oldName) g.name = newName; });
       if (day.winner === oldName) day.winner = newName;
       if (day.winners) {
@@ -9906,6 +9930,7 @@ async function savePlayer(idx) {
     ).forEach(day => {
       if (!day) return;
 
+      renameDerbyPlayer(day,oldName,newName);
       (day.guesses || []).forEach(g => {
         if (g.name === oldName) {
           g.name = newName;
@@ -10408,6 +10433,7 @@ function bindMain() {
     });
   }));
   bindChainedSettings();
+  bindDerby();
   bindStealDaySettings();
   bindCrownDaySettings();
   bindBossSettings();
@@ -10606,3 +10632,50 @@ document.addEventListener('scroll', function(event) {
     // The reserved space is static until the next mode change, not scroll-linked.
   });
 }, true);
+
+// TotoDerby: per-day roster snapshot; existing score reversal uses positive team adjustments.
+function isDerby(day=S.today){return day?.totoDerby?.enabled===true;}
+function derbyTeam(day,name){return ['yellow','green'].find(k=>(day?.totoDerby?.[k]||[]).some(n=>nameKey(n)===nameKey(name)));}
+function derbyValidate(guesses,day){
+ if(!isDerby(day))return '';
+ const bets=(guesses||[]).filter(g=>g.time);
+ const outside=bets.find(g=>!derbyTeam(day,g.name));
+ if(outside)return `${outside.name} is not in the TotoDerby draw.`;
+ const dup=getDuplicateBetTimes(bets);return dup.length?`TotoDerby: ${dup.map(x=>x.time+' ('+x.names.join(', ')+')').join('; ')} already occupied. Correct duplicate minutes.`:'';
+}
+function derbyOutcome(guesses,wrap,day){
+ const none={winner:CUSTOM_UI_TEXT.noWinner,winners:[],points:0,noWinner:true,penalties:[]};
+ if(derbyValidate(guesses,day))return none;
+ const ref=wrapTimelineSec(wrap,day), bets=guesses.filter(g=>g.time);
+ if(!boundaries(bets,day,ref).some(s=>ref>=s.start&&ref<=s.end))return none;
+ const distances=bets.map(g=>Math.abs(Math.floor(betTimelineSec(g,ref)/60)-Math.floor(ref/60)));
+ const min=Math.min(...distances);if(!Number.isFinite(min))return none;
+ const winners=bets.filter((g,i)=>distances[i]===min).map(g=>({name:g.name}));
+ const teams=new Set(winners.map(w=>derbyTeam(day,w.name))), keys=new Set(winners.map(w=>nameKey(w.name))),points=min===0?2:1;
+ return {winner:winners[0].name,winners,points,noWinner:false,penalties:bets.filter(g=>teams.has(derbyTeam(day,g.name))&&!keys.has(nameKey(g.name))).map(g=>({name:g.name,points,reason:'derby-team'}))};
+}
+function derbyDot(day,name){const k=derbyTeam(day,name);return k?`<span class="derby-dot derby-${k}" aria-label="${k} team"></span>`:'';}
+function derbyWinningTeams(day){return day.noWinner?[]:[...new Set((day.winners||[]).map(w=>derbyTeam(day,w.name)).filter(Boolean))];}
+function derbyRecap(day){
+ if(!isDerby(day))return '';
+ const voted=new Set((day.guesses||[]).filter(g=>g.time).map(g=>nameKey(g.name))),wins=day.wrapTime?derbyWinningTeams(day):[];
+ return `<section class="card derby-recap"><div class="card-lbl">TotoDerby · ${day.wrapTime?'Final results':'Team participation'}</div>${day.wrapTime?`<div class="derby-result">${wins.length===2?'DRAW':wins.length?wins[0].toUpperCase()+' TEAM WINS':'NO WINNER'}${wins.length?' · +'+day.points+' per voting member':''}</div>`:''}<div class="derby-grid">${['yellow','green'].map(k=>{const names=day.totoDerby[k],n=names.filter(x=>voted.has(nameKey(x))).length;return `<details class="derby-team derby-${k}"><summary><strong>${k.toUpperCase()} TEAM</strong><b>${n}/${names.length}</b><progress max="${names.length||1}" value="${n}"></progress><small>${Math.round(n/(names.length||1)*100)}% registered bets${day.wrapTime?(wins.includes(k)?' · WINNERS':' · '+(wins.length?'DEFEATED':'NO WINNER')):''}</small></summary><div class="derby-names">${names.map(x=>`<div>${esc(x)} <span>${voted.has(nameKey(x))?(day.wrapTime?(wins.includes(k)?'+'+day.points:'+0'):'✓'):'–'}</span></div>`).join('')}</div></details>`}).join('')}</div>${IS_ADMIN&&!day.wrapTime?'<button class="btn btn-s" data-derby-action="export">Share Teams</button>':''}</section>`;
+}
+function derbySettings(day){const on=isDerby(day),editable=day&&!day.wrapTime&&(day.unit||'main')==='main'&&!(day.guesses||[]).some(g=>g.time);return `<div class="card"><div class="card-lbl">TotoDerby · ${on?'ON':'OFF'}</div><p class="mono dim">Two teams. One wrap. Shared victory. +1 closest / +2 exact. Unique minutes only.</p><div class="chained-actions"><button class="btn btn-p" data-derby-action="draw" ${editable?'':'disabled'}>${on?'Redraw Teams':'Draw Teams'}</button>${on?`<button class="btn btn-s" data-derby-action="off" ${editable?'':'disabled'}>Turn Off</button>`:''}</div>${on?derbyRecap(day):''}</div>`;}
+function bindDerby(){if(document.body.dataset.derbyBound)return;document.body.dataset.derbyBound='1';document.addEventListener('click',async e=>{const b=e.target.closest('[data-derby-action]');if(!b||!IS_ADMIN)return;const d=S.today;if(!d)return;const action=b.dataset.derbyAction;if(action==='export'){derbyExport(d,false);return;}if(d.wrapTime||(d.unit||'main')!=='main'||(d.guesses||[]).some(g=>g.time))return;if(action==='draw'&&(d.crazyDay?.enabled||chainedPairs(d).length||isStealTheDay(d)||isCrownDay(d)||bossConfig(d))){toast('Turn off other Extra Rules first','err');return;}const previous=cloneState();if(action==='off')delete d.totoDerby;else{const names=chainedRoster();if(names.length<2){toast('At least two players required','err');return;}for(let i=names.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[names[i],names[j]]=[names[j],names[i]];}const half=Math.ceil(names.length/2);d.totoDerby={enabled:true,yellow:names.slice(0,half).sort((a,b)=>a.localeCompare(b)),green:names.slice(half).sort((a,b)=>a.localeCompare(b))};}if(!await saveS()){restoreAfterFailedSave(previous);return;}render();});}
+async function derbyExport(day,final){
+ if(!isDerby(day))return;
+ const teams=day.totoDerby,wins=final?derbyWinningTeams(day):[], guesses=new Map((day.guesses||[]).filter(g=>g.time).map(g=>[nameKey(g.name),g]));
+ const dark=document.documentElement.classList.contains('dark-mode')||document.body.classList.contains('dark-mode')||document.documentElement.dataset.theme==='dark'||document.body.dataset.theme==='dark';
+ const canvas=document.createElement('canvas'),w=2160,top=final?810:510,row=72,h=top+Math.max(teams.yellow.length,teams.green.length)*row+230;canvas.width=w;canvas.height=h;const c=canvas.getContext('2d');
+ const fg=dark?'#f5f0e4':'#202124',bg=dark?'#202124':'#f8f8f5';c.fillStyle=bg;c.fillRect(0,0,w,h);
+ const txt=(t,x,y,size,color=fg,align='center',weight=700,max=1000)=>{c.fillStyle=color;c.textAlign=align;c.font=`${weight} ${size}px "Google Sans Flex", Arial, sans-serif`;c.fillText(String(t),x,y,max);};
+ try{await document.fonts.ready;const logo=await loadShareImage('imgs/totowrap-derby.png');const scale=Math.min(850/logo.width,310/logo.height);c.drawImage(logo,(w-logo.width*scale)/2,25,logo.width*scale,logo.height*scale);}catch(_){txt('TOTO DERBY',w/2,200,100);}
+ txt(`DAY ${getInternalProjectDayNumberForDate(day.date)||"–"} · ${day.date} · ${final?'FINAL RESULTS':'OFFICIAL TEAM DRAW'}`,w/2,385,55);
+ if(final){txt('ACTUAL WRAP · '+day.wrapTime,w/2,470,72);const k=wins[0],color=wins.length===1?(k==='yellow'?'#f4d83d':'#176b43'): '#555';c.fillStyle=color;c.fillRect(80,505,2000,235);const ink=k==='yellow'&&wins.length===1?'#202124':'#fff';txt(wins.length===2?'DRAW':k?k.toUpperCase()+' TEAM WINS':'NO WINNER',w/2,585,75,ink);txt(k?`+${day.points} POINTS · ${(day.winners||[]).map(x=>x.name).join(' / ')}`:'0 POINTS',w/2,685,60,ink,'center',700,1900);}
+ ['yellow','green'].forEach((k,i)=>{const x=80+i*1020,color=k==='yellow'?'#f4d83d':'#176b43',ink=k==='yellow'?'#202124':'#fff';const names=[...teams[k]];if(final)names.sort((a,b)=>{const ga=guesses.get(nameKey(a)),gb=guesses.get(nameKey(b));return (ga?betMinuteDistanceFromWrapSec(ga,day):Infinity)-(gb?betMinuteDistanceFromWrapSec(gb,day):Infinity)||a.localeCompare(b);});c.fillStyle=color;c.fillRect(x,top-105,980,95);txt(k.toUpperCase()+' TEAM',x+490,top-60,48,ink);txt(final?`${names.filter(n=>guesses.has(nameKey(n))).length}/${names.length} voted · ${wins.includes(k)?'WINNERS':wins.length?'DEFEATED':'NO WINNER'}`:`${names.length} PLAYERS`,x+490,top-22,30,ink);names.forEach((n,j)=>{const y=top+j*row,g=guesses.get(nameKey(n));c.fillStyle=j%2?(dark?'#292a2d':'#eeeeeb'):bg;c.fillRect(x,y,980,row);txt(n,x+25,y+51,45,fg,'left',600,final?580:930);if(final){txt(g?.time||'–',x+790,y+51,36,fg,'right');txt(g?(wins.includes(k)?'+'+day.points:'+0'):'–',x+950,y+51,45,fg,'right');}});});
+ txt(final?`${guesses.size} registered bets · ${wins.reduce((n,k)=>n+teams[k].filter(x=>guesses.has(nameKey(x))).length,0)*day.points} points awarded`:`CLOSING BETS · ${day.betCloseAt||'TBD'}   |   +1 WIN · +2 EXACT`,w/2,h-95,52,fg,'center',700,2000);
+ canvas.toBlob(async blob=>{if(!blob){toast('Export failed','err');return;}const file=new File([blob],`TotoDerby_${final?'Results':'Teams'}_${day.date}.png`,{type:'image/png'});try{if(navigator.canShare?.({files:[file]})){await navigator.share({files:[file]});return;}}catch(e){if(e.name==='AbortError')return;}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=file.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),2000);},'image/png');
+}
+
+function renameDerbyPlayer(day,oldName,newName){if(!isDerby(day))return;for(const k of ["yellow","green"])day.totoDerby[k]=day.totoDerby[k].map(n=>n===oldName?newName:n);for(const p of day.penalties||[])if(p.name===oldName&&p.reason==="derby-team")p.name=newName;}
