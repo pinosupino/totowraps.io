@@ -3793,7 +3793,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
           const penalty = penaltiesByPlayer.get(nameKey(g.name));
           const penaltyStatus = todayPenaltyStatus(penalty);
           return `
-          <div class="row">
+          <div class="row${derbyBetClass(t,g.name)}">
             <div class="row-name" data-today-accuracy-player="${esc(g.name)}">
 	              <span>${derbyDot(t,g.name)}${esc(g.name)}</span>
               ${g.time ? st.pill : ''}
@@ -3834,7 +3834,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
       const prob = g.time ? getWinProbability(g.name, t.guesses, t) : null;
 
       return `
-      <div class="row${isWinner ? ' golden-winner-row' : ''}">
+      <div class="row${isWinner ? ' golden-winner-row' : ''}${derbyBetClass(t,g.name)}">
         <div class="row-name" data-today-accuracy-player="${esc(g.name)}">
 	          <span>${derbyDot(t,g.name)}<span${isWinner ? ' class="today-result-winner-name"' : ''}>${esc(g.name)}</span></span>
           ${g.time ? st.pill : ''}
@@ -4200,7 +4200,7 @@ function renderActiveTodayRows(t, sg, out, slices) {
     const boundaryInfo = slice ? boundaryRangeWithDuration(slice) : '';
 
     return `
-    <div class="row today-live-bet-row${boundaryInfo ? ' row-with-boundary' : ''}${isOut ? ' territory-ended' : ''}">
+    <div class="row today-live-bet-row${derbyBetClass(t,g.name)}${boundaryInfo ? ' row-with-boundary' : ''}${isOut ? ' territory-ended' : ''}">
       <div class="row-name row-name-stack${activeNames.has(g.name) ? ' territory-active' : ''}" data-today-accuracy-player="${esc(g.name)}">
         <div class="row-name-main">
           <span id="name-span-${playerId}"><span class="today-live-name-text">${derbyDot(t,g.name)}${esc(g.name)}</span><span class="today-live-name-emoji"></span></span>
@@ -9061,7 +9061,7 @@ function renderHistory() {
              data-history-unit="${historyUnit}">
           <div class="hist-summary">
             <div class="hist-main-info">
-              ${historyDayTag}${isDerby(d)?'<span class="hist-day-tag">TotoDerby</span>':''}
+              ${isDerby(d)?`<div class="hist-derby-day">${historyDayTag}<span class="hist-derby-label">TotoDerby</span></div>`:historyDayTag}
               ${historyUnitTag}
               ${historyShareTag('hist-title red', 'No Winner')}
             </div>
@@ -9082,7 +9082,7 @@ function renderHistory() {
               const prob  = g.time ? getWinProbability(g.name, d.guesses, d) : null;
               const penaltyPoints = penaltiesByPlayer.get(nameKey(g.name)) || 0;
               return `
-              <div class="row${slice ? ' row-with-boundary' : ''}">
+              <div class="row${slice ? ' row-with-boundary' : ''}${derbyBetClass(d,g.name)}">
                 <div class="row-name row-name-stack">
                   <div class="row-name-main"><span>${esc(g.name)}</span></div>
                   ${slice ? `<div class="row-boundary">${slice.startStr} → ${slice.endStr}</div>` : ''}
@@ -9117,7 +9117,7 @@ function renderHistory() {
          data-history-unit="${historyUnit}">
       <div class="hist-summary">
         <div class="hist-main-info">
-          ${historyDayTag}${isDerby(d)?'<span class="hist-day-tag">TotoDerby</span>':''}
+          ${isDerby(d)?`<div class="hist-derby-day">${historyDayTag}<span class="hist-derby-label">TotoDerby</span></div>`:historyDayTag}
           ${historyUnitTag}
           ${historyShareTag(histWinnerClass, histWinnerMarkup)}
           <span class="hist-bet mono dim" style="font-size:0.75rem">(${esc(winnerBet)})</span>
@@ -9140,7 +9140,7 @@ function renderHistory() {
           const prob  = g.time ? getWinProbability(g.name, d.guesses, d) : null;
           const penaltyPoints = penaltiesByPlayer.get(nameKey(g.name)) || 0;
           return `
-          <div class="row${slice ? ' row-with-boundary' : ''}${isWinner ? ' golden-winner-row' : ''}">
+          <div class="row${slice ? ' row-with-boundary' : ''}${isWinner ? ' golden-winner-row' : ''}${derbyBetClass(d,g.name)}">
             <div class="row-name row-name-stack${isWinner ? ' history-winner-name' : ''}">
               <div class="row-name-main"><span>${esc(g.name)}</span></div>
               ${slice ? `<div class="row-boundary">${slice.startStr} → ${slice.endStr}</div>` : ''}
@@ -10654,6 +10654,7 @@ function derbyOutcome(guesses,wrap,day){
  const teams=new Set(winners.map(w=>derbyTeam(day,w.name))), keys=new Set(winners.map(w=>nameKey(w.name))),points=min===0?2:1;
  return {winner:winners[0].name,winners,points,noWinner:false,penalties:bets.filter(g=>teams.has(derbyTeam(day,g.name))&&!keys.has(nameKey(g.name))).map(g=>({name:g.name,points,reason:'derby-team'}))};
 }
+function derbyBetClass(day,name){const k=isDerby(day)&&derbyTeam(day,name);return k?` derby-bet derby-${k}`:'';}
 function derbyDot(day,name){const k=derbyTeam(day,name);return k?`<span class="derby-dot derby-${k}" aria-label="${k} team"></span>`:'';}
 function derbyWinningTeams(day){return day.noWinner?[]:[...new Set((day.winners||[]).map(w=>derbyTeam(day,w.name)).filter(Boolean))];}
 function derbyRecap(day){

@@ -2095,3 +2095,14 @@ html.dark-mode .hdr-wrap-time.off {
 .result-share-fto span, .result-share-fto small { color:var(--dim); font-size:.62rem; line-height:1.2; }
 .result-share-fto strong { color:var(--text); font-size:1.1rem; line-height:1.15; overflow-wrap:anywhere; }
 .derby-recap{flex-shrink:0;min-width:0}.derby-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.derby-yellow{--derby-color:#e9c927}.derby-green{--derby-color:#16834d}.derby-team{border:1px solid var(--derby-color);border-radius:12px;padding:8px;min-width:0}.derby-team summary{cursor:pointer;list-style:none;display:grid;gap:4px}.derby-team strong{font-size:.72rem;color:var(--derby-color)}.derby-team b{font-size:1.35rem}.derby-team small{font-size:.68rem}.derby-team progress{width:100%;height:6px;accent-color:var(--derby-color)}.derby-names{max-height:160px;overflow:auto;font-size:.75rem;margin-top:8px}.derby-names div{display:flex;justify-content:space-between;gap:4px;padding:3px 0}.derby-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--derby-color);margin-right:6px}.derby-result{text-align:center;font-weight:700;margin-bottom:8px}.derby-recap>button{margin-top:8px}
+
+/* TotoDerby: team-coloured bet pills; preserve native row geometry. */
+#app .row.derby-bet {
+  background: color-mix(in srgb, var(--derby-color) 20%, var(--bg3));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--derby-color) 65%, transparent);
+}
+#app .row.derby-bet.golden-winner-row { background: color-mix(in srgb, var(--derby-color) 30%, var(--bg3)); border-color: var(--derby-color); }
+/* Keep the normal day column and winner typography; mode sits below the day. */
+.hist-derby-day { flex: 0 0 45px; width:45px; min-width:45px; display:flex; flex-direction:column; gap:4px; align-self:baseline; }
+.hist-derby-day > .hist-day-tag { flex:none; width:100%; }
+.hist-derby-label { font-family:'Google Sans Flex',serif; font-size:.52rem; font-weight:750; line-height:1; color:var(--dim); white-space:nowrap; }
