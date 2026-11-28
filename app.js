@@ -8996,6 +8996,8 @@ async function deleteFTOHistoryDay(date) {
 }
 async function deleteWrapHistoryDay(date,unit) {
   if (!IS_ADMIN || !currentUser) return;
+  date = parseDateInput(date);
+  if (!date) return toast('Invalid WRAP history date','err');
   const matches=(S.days||[]).filter(d=>displayToISO(d.date)===date && (d.unit||'main')===(unit||'main'));
   if (!matches.length) return toast('WRAP history entry not found','err');
   if (!confirm(`Delete WRAP ${date} · ${formatUnitLabel(unit)} and its awarded points? This cannot be undone.`)) return;
