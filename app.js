@@ -3781,13 +3781,14 @@ function renderCompletedToday(t, canStartNextDay=false) {
       </${winnerCloseTag}>
       ${bossTodayCard(t)}
       ${renderCrazyDayIndicator(t)}
-  ${derbyRecap(t)}
+
       ${isStealTheDay(t) ? '<div class="steal-day-indicator">STEAL THE DAY · Shared bets allowed · Winner steals 2 points</div>' : ''}
       ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder: ${esc(t.crownDay.holder)} · Neighbor win bonus +1</div>` : ''}
       
       ${fridayBanner}
-      <div class="card today-scroll-card"><div class="card-lbl">Results</div>
+      <div class="card today-scroll-card">${isDerby(t)?'':'<div class="card-lbl">Results</div>'}
         <div class="today-scroll-list">
+        ${derbyRecap(t)}${isDerby(t)?'<div class="card-lbl">Results</div>':''}
         ${chainedPairs(t).length ? renderChainedTodayRows(t,true) : sg.map(g => {
           const st = getPreviousStreak(g.name);
           const penalty = penaltiesByPlayer.get(nameKey(g.name));
@@ -3821,11 +3822,12 @@ function renderCompletedToday(t, canStartNextDay=false) {
 	    <span class="winner-pts">+${t.points} ${countWord(t.points, 'pt', 'pts')} · Wrap at ${esc(t.wrapTime)}</span>
   </${winnerCloseTag}>
   ${renderCrazyDayIndicator(t)}
-  ${derbyRecap(t)}
+
   ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder: ${esc(t.crownDay.holder)} · Neighbor win bonus +1</div>` : ''}
   ${fridayBanner}
-  <div class="card today-scroll-card"><div class="card-lbl">Results</div>
+  <div class="card today-scroll-card">${isDerby(t)?'':'<div class="card-lbl">Results</div>'}
     <div class="today-scroll-list">
+        ${derbyRecap(t)}${isDerby(t)?'<div class="card-lbl">Results</div>':''}
     ${chainedPairs(t).length ? renderChainedTodayRows(t,true) : sg.map(g => {
       const st = getPreviousStreak(g.name);
       const isWinner = todayWinnerNames.includes(g.name);
@@ -5390,6 +5392,10 @@ function ftoRows(game) {
     return `<div class="row today-live-bet-row fto-bet-row${won?' fto-winning-row':''}"><div class="row-name row-name-stack fto-bet-name"><strong>${esc(b.name)}</strong>${range?`<span class="fto-bet-range">${esc(range)}</span>`:''}</div><span class="row-time fto-bet-time">${esc(ftoBetTime(b.time))}</span>${game.result?`<span class="fto-result">${won?'+1 PT':''}</span>`:''}</div>`;
   }).join('');
 }
+function renderFTOSettings(date=ftoDate()) {
+  const g=ftoGame(date), isAdmin=IS_ADMIN && !!currentUser && !!S.today;
+  return `<div class="card fto-card"><div class="card-lbl">First Take of the Day · ${g?.result?'COMPLETE':g?'ON':'OFF'}</div>${isAdmin && !g?.result?`<div class="fto-controls"><label class="mono dim" for="fto-close">Betting closes</label><input id="fto-close" class="fto-close-input" type="text" inputmode="numeric" maxlength="8" aria-label="FTO betting closing time" placeholder="HH:MM:SS" value="${esc(g?.closeAt||'')}"><button class="btn btn-p" data-fto-action="close" data-fto-date="${esc(date)}">${g?'Update closing time':'Activate First Take of the Day'}</button></div>`:''}${!S.today?'<p class="mono dim">Start a day first.</p>':''}</div>`;
+}
 function renderFTOCard(date=ftoDate(), admin=false) {
   const g=ftoGame(date), closed=ftoClosed(g,date);
   const isAdmin=admin && IS_ADMIN && !!currentUser;
@@ -5398,7 +5404,7 @@ function renderFTOCard(date=ftoDate(), admin=false) {
   return `<div class="card fto-card">
     <div class="fto-heading"><div class="card-lbl">FIRST TAKE OF THE DAY</div><span class="fto-status">${status}</span></div>
     ${g?`<p class="mono dim">Betting closes at ${esc(ftoFormatTime(g.closeAt||'--:--'))} · ${g.bets?.length||0} predictions</p>`:'<p class="mono dim">Morning prediction game</p>'}
-    ${isAdmin && !g?.result?`<div class="fto-controls"><label class="mono dim" for="fto-close">Betting closes</label><input id="fto-close" class="fto-close-input" type="text" inputmode="numeric" maxlength="8" aria-label="FTO betting closing time" placeholder="HH:MM:SS" value="${esc(g?.closeAt||'')}"><button class="btn btn-p" data-fto-action="close" data-fto-date="${esc(date)}">${g?'Update closing time':'Activate First Take of the Day'}</button></div>`:''}
+
     ${g?`<div class="fto-clock-wrap"><button type="button" class="big-clock fto-time-pill ${!g.result?'js-clock':''} ${isAdmin&&!g.result?'admin-clock-trigger':''}" ${isAdmin&&!g.result?'data-fto-action="pill" data-fto-date="'+esc(date)+'"':''} title="${isAdmin&&!g.result?'Tap to set first take':''}">${esc(g.result?ftoFormatTime(g.result):nowHMS())}</button></div>`:''}
     ${g?rows:''}
     ${isAdmin && g && !g.result?`<div class="fto-import-panel"><label class="mono dim" for="fto-import">Predictions · Name HH:MM or HH:MM:SS (one per line)</label><textarea id="fto-import" rows="4" placeholder="Greta 08:42:15&#10;Giulia 08:47"></textarea><button class="btn" data-fto-action="import" data-fto-date="${esc(date)}">Import / Replace Predictions</button></div>`:''}
@@ -5560,7 +5566,7 @@ function mountFTOSections() {
   document.querySelectorAll('.sec[data-view="today"]').forEach(sec=>{
     const game=ftoGame(ftoDate());
     const admin=IS_ADMIN && !!currentUser;
-    if(!game && !admin) return;
+    if(!game) return;
     const host=document.createElement('div');
     host.className='fto-section-host';
     host.innerHTML=renderFTOCard(ftoDate(),IS_ADMIN);
@@ -9483,6 +9489,7 @@ ${hasCurrentDay ? `
 <button class="btn btn-d" id="reset-btn">Reset Entire Game</button>
 </div></div>
 <div class="settings-subview" ${_settingsView==='extra'?'':'hidden'}>
+  ${renderFTOSettings()}
   ${renderCrazyDaySetupCard(S.today)}
   ${renderChainedSetupCard(S.today)}
   ${derbySettings(S.today)}

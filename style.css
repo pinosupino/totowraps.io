@@ -2106,3 +2106,7 @@ html.dark-mode .hdr-wrap-time.off {
 .hist-derby-day { flex: 0 0 45px; width:45px; min-width:45px; display:flex; flex-direction:column; gap:4px; align-self:baseline; }
 .hist-derby-day > .hist-day-tag { flex:none; width:100%; }
 .hist-derby-label { font-family:'Google Sans Flex',serif; font-size:.52rem; font-weight:750; line-height:1; color:var(--dim); white-space:nowrap; }
+
+/* TotoDerby results: recap scrolls with bets; keep the existing winner/time header fixed. */
+.today-completed-view .today-scroll-list > .derby-recap { margin: 0 0 12px; }
+.today-completed-view .today-scroll-list > .derby-recap + .card-lbl { margin-bottom: 8px; }
