@@ -4210,7 +4210,7 @@ function renderActiveTodayRows(t, sg, out, slices, fto=false) {
     const boundaryInfo = slice ? boundaryRangeWithDuration(slice) : '';
 
     return `
-    <div class="row today-live-bet-row${derbyBetClass(t,g.name)}${boundaryInfo ? ' row-with-boundary' : ''}${isOut ? ' territory-ended' : ''}">
+    <div class="row today-live-bet-row${fto && g.time ? " fto-entered"+(t.wrapTime && activeNames.has(g.name)?" fto-winner":isOut||t.wrapTime?" fto-loser":"") : ""}${derbyBetClass(t,g.name)}${boundaryInfo ? ' row-with-boundary' : ''}${isOut ? ' territory-ended' : ''}">
       <div class="row-name row-name-stack${activeNames.has(g.name) ? ' territory-active' : ''}" ${fto ? "" : `data-today-accuracy-player="${esc(g.name)}"`}>
         <div class="row-name-main">
           <span id="name-span-${playerId}"><span class="today-live-name-text">${derbyDot(t,g.name)}${esc(g.name)}</span><span class="today-live-name-emoji"></span></span>
@@ -5636,15 +5636,28 @@ function renderFTOStats() {
 }
 `;
   style.textContent += `
-/* Coral identity, scoped to the selected First Take view only. */
-.today-native-tabs-layout { --fto-coral:#B83F38; --fto-coral-ink:#fff; --fto-coral-border:#E4B5B2; }
-html.dark-mode .today-native-tabs-layout, body.dark-mode .today-native-tabs-layout,
-[data-theme="dark"] .today-native-tabs-layout { --fto-coral:#FF9690; --fto-coral-ink:#211919; --fto-coral-border:#79504E; }
-.today-native-tabs-layout .today-mode-tabs .today-mode-pill[data-today-mode="fto"].is-active { background:var(--fto-coral)!important; color:var(--fto-coral-ink)!important; border-color:var(--fto-coral)!important; }
-.today-native-tabs-layout > [data-today-panel="fto"] .today-adaptive-header .big-clock,
-.today-native-tabs-layout > [data-today-panel="fto"] .today-adaptive-header .card-lbl,
-.today-native-tabs-layout > [data-today-panel="fto"] [data-fto-countdown] { color:var(--fto-coral)!important; }
-.today-native-tabs-layout > [data-today-panel="fto"] .today-adaptive-header > .card { border-color:var(--fto-coral-border)!important; }
+/* Flat clocks and Rose Vale / Cornsilk FTO identity. */
+.big-clock,.row-time {text-shadow:none!important;}
+.today-native-tabs-layout .today-mode-tabs .today-mode-pill[data-today-mode="fto"].is-active {background:#A94A4A!important;color:#FFF6DA!important;border-color:#A94A4A!important;}
+[data-today-panel="fto"] .today-adaptive-header > .card {background:#A94A4A!important;border-color:#A94A4A!important;box-shadow:none!important;}
+[data-today-panel="fto"] .today-adaptive-header :is(.big-clock,.card-lbl,.big-clock-lbl,.countdown-txt,.countdown-txt span,[data-fto-countdown]) {color:#FFF6DA!important;text-shadow:none!important;}
+[data-today-panel="fto"] .today-live-bet-row.fto-entered:not(.fto-winner):not(.fto-loser) {background:#F3EDDE!important;}
+[data-today-panel="fto"] .fto-entered:not(.fto-winner):not(.fto-loser) .row-time {color:#A94A4A!important;}
+[data-theme="dark"] [data-today-panel="fto"] .fto-entered:not(.fto-winner):not(.fto-loser),body.dark [data-today-panel="fto"] .fto-entered:not(.fto-winner):not(.fto-loser),.dark-mode [data-today-panel="fto"] .fto-entered:not(.fto-winner):not(.fto-loser) {background:#383531!important;}
+[data-theme="dark"] [data-today-panel="fto"] .fto-entered:not(.fto-winner):not(.fto-loser) .row-time,body.dark [data-today-panel="fto"] .fto-entered:not(.fto-winner):not(.fto-loser) .row-time,.dark-mode [data-today-panel="fto"] .fto-entered:not(.fto-winner):not(.fto-loser) .row-time {color:#FFF6DA!important;}
+[data-today-panel="fto"] .fto-winner {background:#DCEFE0!important;color:#26733A!important;}
+[data-today-panel="fto"] .fto-winner .row-time {color:#26733A!important;}
+[data-theme="dark"] [data-today-panel="fto"] .fto-winner,body.dark [data-today-panel="fto"] .fto-winner,.dark-mode [data-today-panel="fto"] .fto-winner {background:#234B35!important;color:#A2DDB1!important;}
+[data-theme="dark"] [data-today-panel="fto"] .fto-winner .row-time,body.dark [data-today-panel="fto"] .fto-winner .row-time,.dark-mode [data-today-panel="fto"] .fto-winner .row-time {color:#A2DDB1!important;}
+.extra-rule-header {display:flex;align-items:center;gap:8px;margin:8px 0;}
+.extra-rule-header button {flex:1;text-align:left;border:1px solid var(--border);border-radius:999px;background:var(--bg3);color:var(--text);padding:12px;font:inherit;cursor:pointer;}
+.extra-rule-header .extra-status {border-radius:999px;padding:8px 12px;font-weight:700;background:var(--bg3);color:var(--dim);}
+.extra-rule-header .extra-status.on {background:#DCEFE0;color:#26733A;}
+.extra-rule-header .extra-status.off {background:var(--bg3);color:var(--dim);}
+.extra-rule-panel[hidden] {display:none!important;}
+.extra-rule-panel .crazy-day-toggle {display:none!important;}
+.extra-rule-panel .crazy-day-options {display:block!important;}
+
 `;
   document.head.appendChild(style);
 })();
@@ -5765,6 +5778,17 @@ document.addEventListener('click',async event=>{
       </div>`
     });
     return;
+  } else if(action==='cancel' || action==='toggle') {
+    const previous=cloneState();
+    if(action==='cancel') {
+      if(!game || !confirm('Cancel FTO bets, closing time and result? WRAP is unchanged.')) return;
+      store[date]={bets:[]};
+    } else if(game) {
+      if(!confirm('Turn off FTO and remove its bets and result?')) return;
+      delete store[date];
+    } else store[date]={bets:[]};
+    if(!await saveS()){restoreAfterFailedSave(previous);return;}
+    render();return;
   } else if (action==='close') {
     if (game?.result) return;
     const value=ftoFormatTime(document.getElementById('fto-close')?.value);
@@ -5776,7 +5800,7 @@ document.addEventListener('click',async event=>{
   } else if(action==='clear') {
     if(!game || game.result) return;
     if(game.bets?.length) return toast('Cannot clear closing time after predictions are saved','err');
-    delete store[date];
+    store[date]={...game,closeAt:null,closeDate:null};
   } else if (action==='import') {
     if (!game || game.result) return toast('First Take of the Day result is already confirmed','err');
     const text=document.getElementById('fto-import')?.value||'';
@@ -9512,6 +9536,15 @@ function bindCrownDaySettings() {
   });
 }
 
+let extraRuleOpen='';
+function renderExtraRules() {
+  const d=S.today, g=ftoGame();
+  _crazyDayPanelOpen=extraRuleOpen==='crazy'; _chainedPanelOpen=extraRuleOpen==='chained';
+  _stealDayPanelOpen=extraRuleOpen==='steal'; _crownDayPanelOpen=extraRuleOpen==='crown'; _bossPanelOpen=extraRuleOpen==='boss';
+  const rules=[['fto','First Take of the Day',!!g,renderFTOSettings()],['crazy','Crazy Day',!!getCrazyDayConfig(d),renderCrazyDaySetupCard(d)],['chained','Chained Together',!!chainedPairs(d).length,renderChainedSetupCard(d)],['derby','TotoDerby',isDerby(d),derbySettings(d)],['steal','Steal the Day',isStealTheDay(d),renderStealDaySetupCard(d)],['crown','Crown Day',isCrownDay(d),renderCrownDaySetupCard(d)],['boss','Fight the Boss',!!bossConfig(d),renderBossSetupCard(d)]];
+  return rules.map(([id,label,on,body])=>`<div class="extra-rule-header"><button type="button" data-extra-open="${id}" aria-expanded="${extraRuleOpen===id}">${label} ${extraRuleOpen===id?'▴':'▾'}</button>${id==='fto'?`<button style="flex:0" class="extra-status ${on?'on':'off'}" data-fto-action="toggle" data-fto-date="${esc(ftoDate())}" ${d?'':'disabled'}>${on?'ON':'OFF'}</button>`:`<span class="extra-status ${on?'on':'off'}">${on?'ON':'OFF'}</span>`}</div><div class="extra-rule-panel" ${extraRuleOpen===id?'':'hidden'}>${body}${id==='fto'&&g?`<div class="center mt8"><button class="btn btn-d" data-fto-action="cancel" data-fto-date="${esc(ftoDate())}">Cancel FTO</button></div>`:''}</div>`).join('');
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-extra-open]');if(!b)return;extraRuleOpen=extraRuleOpen===b.dataset.extraOpen?'':b.dataset.extraOpen;render();});
 function renderSettings() {
   const pl = getAlphabeticalPlayerRoster();
   const hasCurrentDay =
@@ -9578,13 +9611,7 @@ ${hasCurrentDay ? `
 <button class="btn btn-d" id="reset-btn">Reset Entire Game</button>
 </div></div>
 <div class="settings-subview" ${_settingsView==='extra'?'':'hidden'}>
-  ${renderFTOSettings()}
-  ${renderCrazyDaySetupCard(S.today)}
-  ${renderChainedSetupCard(S.today)}
-  ${derbySettings(S.today)}
-  ${renderStealDaySetupCard(S.today)}
-  ${renderCrownDaySetupCard(S.today)}
-  ${renderBossSetupCard(S.today)}
+  ${renderExtraRules()}
 </div></div>`;
 }
 
