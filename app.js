@@ -3046,6 +3046,11 @@ function updateBetCloseCountdown() {
     }
     el.textContent = diff <= 0 ? 'Betting closed' : formatBetCloseCountdown(diff);
   });
+  document.querySelectorAll('[data-fto-countdown]').forEach(el=>{
+    const g=ftoGame(el.dataset.ftoCountdown);
+    const diff=g?.closeAt?betCloseDiffSec({betCloseAt:g.closeAt.slice(0,5),betCloseDate:g.closeDate||el.dataset.ftoCountdown}):null;
+    el.textContent=diff===null?'--':diff<=0?'Betting closed':formatBetCloseCountdown(diff);
+  });
   document.querySelectorAll('[data-boss-time-value]').forEach(el => {
     const day=S.today;
     el.textContent = bossBetClosed(day) && isValidHM(bossConfig(day)?.time) ? bossConfig(day).time : '--:--';
@@ -5380,7 +5385,8 @@ function ftoClosed(game, date) {
   if (game.result) return true;
   if (!isValidHMS(game.closeAt)) return false;
   const today=localDateISO();
-  return date<today || (date===today && nowSec()>=toSec(game.closeAt));
+  const closeDate=game.closeDate||date;
+  return closeDate<today || (closeDate===today && nowSec()>=toSec(game.closeAt));
 }
 function ftoRows(game) {
   const winners=new Set(ftoWinners(game).map(nameKey));
@@ -5394,7 +5400,49 @@ function ftoRows(game) {
 }
 function renderFTOSettings(date=ftoDate()) {
   const g=ftoGame(date), isAdmin=IS_ADMIN && !!currentUser && !!S.today;
-  return `<div class="card fto-card"><div class="card-lbl">First Take of the Day · ${g?.result?'COMPLETE':g?'ON':'OFF'}</div>${isAdmin && !g?.result?`<div class="fto-controls"><label class="mono dim" for="fto-close">Betting closes</label><input id="fto-close" class="fto-close-input" type="text" inputmode="numeric" maxlength="8" aria-label="FTO betting closing time" placeholder="HH:MM:SS" value="${esc(g?.closeAt||'')}"><button class="btn btn-p" data-fto-action="close" data-fto-date="${esc(date)}">${g?'Update closing time':'Activate First Take of the Day'}</button></div>`:''}${!S.today?'<p class="mono dim">Start a day first.</p>':''}</div>`;
+  return `<div class="card"><div class="card-lbl">First Take of the Day · ${g?.result?'COMPLETE':g?'ON':'OFF'}</div>${!S.today?'<p class="mono dim">Start a day first.</p>':''}</div>${isAdmin && !g?.result?`    <div class="card">
+      <div class="card-lbl">Closing Bet Time</div>
+      <p class="mono dim" style="margin-bottom:10px">Set when players must stop submitting bets. Players will see a countdown until guesses are pasted.</p>
+      <div class="admin-time-save-row admin-wrap-save-row">
+        <input
+          type="text"
+          class="admin-time-input"
+          id="fto-close"
+          value="${esc((g?.closeAt || '').slice(0,5))}"
+          placeholder="hh:mm"
+          inputmode="numeric"
+          maxlength="5"
+          aria-label="Closing bet time"
+        >
+
+        <input
+          type="text"
+          class="admin-date-input"
+          id="fto-close-date"
+          value="${esc(displayDate(g?.closeDate || date))}"
+          placeholder="dd/mm/yyyy"
+          inputmode="numeric"
+          maxlength="10"
+          aria-label="Closing bet date"
+        >
+
+        <button class="settings-delete admin-time-delete-btn" data-fto-action="clear" data-fto-date="${esc(date)}" type="button" title="Clear closing bet time" aria-label="Clear closing bet time">×</button>
+        <button class="settings-save admin-time-save-btn" data-fto-action="close" data-fto-date="${esc(date)}" type="button" title="Save closing bet time" aria-label="Save closing bet time">✓</button>
+      </div>
+      ${g?.closeAt ? `<p class="mono dim center mt8">Time left: <span class="accent" data-fto-countdown="${esc(date)}">--</span></p>` : ''}
+    </div>
+    <div class="card">
+      <div class="card-lbl">Paste FTO Guesses</div>
+      <p class="mono dim" style="margin-bottom:10px">Format: Name - hh:mm (one per line).</p>
+      <textarea id="fto-import" placeholder="Name - hh:mm"></textarea>
+      <div class="chat-upload-wrap">
+        <p class="mono dim chat-upload-note">Or upload a WhatsApp chat export and review the extracted bets below.</p>
+        <label class="btn btn-s chat-upload-btn" for="fto-chat-upload">Upload _chat.txt</label>
+        <input class="chat-upload-input" id="fto-chat-upload" type="file" accept=".txt,text/plain">
+      </div>
+      <button class="btn btn-p mt12" data-fto-action="import" data-fto-date="${esc(date)}">Preview Guesses</button>
+    </div>
+`:''}`;
 }
 function renderFTOCard(date=ftoDate(), admin=false) {
   const g=ftoGame(date), closed=ftoClosed(g,date);
@@ -5406,8 +5454,8 @@ function renderFTOCard(date=ftoDate(), admin=false) {
     ${g?`<p class="mono dim">Betting closes at ${esc(ftoFormatTime(g.closeAt||'--:--'))} · ${g.bets?.length||0} predictions</p>`:'<p class="mono dim">Morning prediction game</p>'}
 
     ${g?`<div class="fto-clock-wrap"><button type="button" class="big-clock fto-time-pill ${!g.result?'js-clock':''} ${isAdmin&&!g.result?'admin-clock-trigger':''}" ${isAdmin&&!g.result?'data-fto-action="pill" data-fto-date="'+esc(date)+'"':''} title="${isAdmin&&!g.result?'Tap to set first take':''}">${esc(g.result?ftoFormatTime(g.result):nowHMS())}</button></div>`:''}
-    ${g?rows:''}
-    ${isAdmin && g && !g.result?`<div class="fto-import-panel"><label class="mono dim" for="fto-import">Predictions · Name HH:MM or HH:MM:SS (one per line)</label><textarea id="fto-import" rows="4" placeholder="Greta 08:42:15&#10;Giulia 08:47"></textarea><button class="btn" data-fto-action="import" data-fto-date="${esc(date)}">Import / Replace Predictions</button></div>`:''}
+    ${g&&!g.result&&!g.bets?.length?`<p class="mono dim center" data-fto-countdown="${esc(date)}">--</p>`:''}${g?rows:''}
+
   </div>`;
 }
 function renderFTOStats() {
@@ -5686,22 +5734,35 @@ document.addEventListener('click',async event=>{
     const value=ftoFormatTime(document.getElementById('fto-close')?.value);
     if (!isValidHMS(value)) return toast('Enter a valid HH:MM closing time','err');
     // Admins may activate an FTO round with a closing time that has already passed.
-    store[date]={...(game||{}),closeAt:value,bets:game?.bets||[]};
+    const closeDate=parseDateInput(document.getElementById('fto-close-date')?.value);
+    if(!closeDate) return toast('Enter a valid closing date','err');
+    store[date]={...(game||{}),closeAt:value,closeDate,bets:game?.bets||[]};
+  } else if(action==='clear') {
+    if(!game || game.result) return;
+    if(game.bets?.length) return toast('Cannot clear closing time after predictions are saved','err');
+    delete store[date];
   } else if (action==='import') {
     if (!game || game.result) return toast('First Take of the Day result is already confirmed','err');
-    const lines=(document.getElementById('fto-import')?.value||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
-    const parsed=[];
-    for(const line of lines) {
-      const match=line.match(/^(.+?)\s+(\d{1,2})[:.](\d{2})(?:[:.](\d{2}))?$/);
-      if(!match) return toast(`Invalid prediction: ${line}`,'err');
-      const name=match[1].trim(),time=ftoBetTime(match[2].padStart(2,'0')+':'+match[3]+(match[4]?':'+match[4]:''));
-      if(!isValidHMS(time)) return toast(`Invalid time: ${line}`,'err');
-      if(!S.playerRoster.some(p=>nameKey(p.name)===nameKey(name))) return toast(`Unknown player: ${name}`,'err');
-      if(parsed.some(p=>nameKey(p.name)===nameKey(name))) return toast(`Duplicate player: ${name}`,'err');
-      parsed.push({name,time});
+    const text=document.getElementById('fto-import')?.value||'';
+    const parsedInput=parsePaste(text), parsed=[];
+    if(parsedInput.formatErrors.length) return toast('Invalid prediction format','err');
+    for(const bet of parsedInput.guesses){
+      const player=S.playerRoster.find(p=>nameKey(p.name)===nameKey(bet.name));
+      if(!player) return toast(`Unknown player: ${bet.name}`,'err');
+      if(parsed.some(p=>nameKey(p.name)===nameKey(player.name))) return toast(`Duplicate player: ${player.name}`,'err');
+      parsed.push({name:player.name,time:ftoBetTime(bet.time)});
     }
-    if (!parsed.length) return toast('Paste at least one prediction','err');
-    store[date]={...game,bets:parsed};
+    if(!parsed.length) return toast('Paste at least one prediction','err');
+    parsed.sort((a,b)=>a.time.localeCompare(b.time));
+    openAdminDialog({title:'Preview FTO Guesses',body:`<div class="card">${parsed.map(b=>`<div class="row"><span>${esc(b.name)}</span><span>${esc(b.time.slice(0,5))}</span></div>`).join('')}</div><button class="btn btn-p" id="fto-confirm-preview">Confirm Guesses</button><button class="btn btn-s" data-admin-dialog-close>Cancel</button>`});
+    document.getElementById('fto-confirm-preview')?.addEventListener('click',async()=>{
+      const latest=ftoGame(date);
+      if(!IS_ADMIN||!currentUser||date!==ftoDate()||!latest||latest.result) return;
+      ftoStore()[date]={...latest,bets:parsed};
+      closeAdminDialog();
+      if(await saveS()) render();
+    });
+    return;
   } else if(action==='result') {
     if (!game) return;
     const value=ftoFormatTime(document.getElementById('fto-result')?.value);
@@ -8994,21 +9055,11 @@ async function deleteFTOHistoryDay(date) {
   toast('FTO day deleted','ok');
   render();
 }
-async function deleteWrapHistoryDay(date,unit) {
+async function deleteWrapHistoryDay(date, unit = 'main') {
   if (!IS_ADMIN || !currentUser) return;
-  date = parseDateInput(date);
-  if (!date) return toast('Invalid WRAP history date','err');
-  const matches=(S.days||[]).filter(d=>displayToISO(d.date)===date && (d.unit||'main')===(unit||'main'));
-  if (!matches.length) return toast('WRAP history entry not found','err');
-  if (!confirm(`Delete WRAP ${date} · ${formatUnitLabel(unit)} and its awarded points? This cannot be undone.`)) return;
-  const previous=cloneState();
-  const previousBonus=getMultiUnitBonusRecord(date);
-  matches.forEach(d=>adjustCompletedDayScores(d,-1));
-  S.days=S.days.filter(d=>!(displayToISO(d.date)===date && (d.unit||'main')===(unit||'main')));
-  await reconcileMultiUnitBonusesAfterEdit(date,previousBonus);
-  if (!await saveS()) { restoreAfterFailedSave(previous); return; }
-  toast('WRAP history entry deleted','ok');
-  render();
+  const isoDate = parseDateInput(date);
+  if (!isoDate) return toast('Invalid WRAP history date','err');
+  return deleteHistoryDay(isoDate, unit || 'main');
 }
 
 function installHistoryDeleteStyles() {
@@ -10420,6 +10471,24 @@ function bindMain() {
       'click',
       createNewLiveUnit
     );
+  document.getElementById('fto-chat-upload')?.addEventListener('change',async e=>{
+    const file=e.target.files?.[0], date=ftoDate(), game=ftoGame(date);
+    if(!file||!game?.closeAt) return toast('Set closing bet time first','err');
+    try{
+      const messages=parseWhatsAppMessages(await file.text());
+      const names=duplicateChatFirstNames(messages), ignored=chatLuigiAnnouncementIndexes(messages), bets=new Map();
+      const cutoff=new Date(`${game.closeDate||date}T${game.closeAt.slice(0,5)}:00`);
+      for(const msg of messages.sort((a,b)=>a.dt-b.dt||a.index-b.index)){
+        if(chatDateISO(msg.dt)!==date||msg.dt>=cutoff||ignored.has(msg.index)||chatBodyIsRecapList(msg.body)) continue;
+        for(const [name,time] of extractChatBetsFromBody(msg.body,msg.sender,names)) bets.set(name,time);
+      }
+      const target=document.getElementById('fto-import');
+      if(!target||date!==ftoDate()) return;
+      if(!bets.size) return toast('No bets found in chat file','err');
+      target.value=[...bets].sort((a,b)=>a[1].localeCompare(b[1])).map(([name,time])=>`${name} - ${time}`).join('\n');
+      toast(`Loaded ${bets.size} bets from chat`,'ok');
+    }catch(e){console.error(e);toast('Could not read chat file','err');}
+  });
   document.getElementById('parse-btn')?.addEventListener('click', showPreview);
   document.getElementById('chat-upload-input')?.addEventListener('change', e => {
     handleChatUpload(e.target.files?.[0]);
