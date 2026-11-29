@@ -1448,3 +1448,16 @@ body #final-wrap-studio.btn{background:#ebd28a!important;color:#302719!important
 .final-recap .fw-export .fw-standing-line strong{white-space:normal;overflow-wrap:normal!important}
 .final-recap .fw-export .fw-mosaic{flex:none!important;grid-auto-rows:auto;align-content:start;overflow:visible}
 .final-recap .fw-export .fw-mosaic article{min-height:0;align-content:start}
+/* Final 16: full-width orphan tiles and compact horizontal mode statistics. */
+.final-recap .fw-mosaic article:last-child:nth-child(odd){grid-column:auto}
+.final-recap .fw-mosaic article.fw-mode-wide{grid-column:1/-1}
+.final-recap .fw-mode-details{display:grid;gap:4px;min-width:0}
+.final-recap .fw-mode-wide .fw-mode-details{grid-template-columns:repeat(auto-fit,minmax(min(100%,85px),1fr));gap:8px}
+.final-recap .fw-mode-wide .fw-mode-stat{min-width:0;align-content:start}
+.final-recap .fw-export .fw-mosaic{width:100%;max-width:none;gap:calc(10px * var(--mode-density,1));margin:4px 0;grid-auto-rows:auto}
+.final-recap .fw-export .fw-mosaic article{padding:calc(12px * var(--mode-density,1));gap:calc(4px * var(--mode-density,1))}
+.final-recap .fw-export .fw-mosaic article strong{font-size:calc(19px * var(--mode-density,1));line-height:1.1}
+.final-recap .fw-export .fw-mosaic .fw-mode-stat b{font-size:calc(20px * var(--mode-density,1));line-height:1.1}
+.final-recap .fw-export .fw-mosaic small{font-size:calc(13px * var(--mode-density,1));line-height:1.15}
+.final-recap .fw-export .fw-mode-stat{padding-top:calc(4px * var(--mode-density,1));gap:2px}
+.final-recap .fw-export .fw-mode-wide .fw-mode-details{grid-template-columns:repeat(var(--mode-count),minmax(0,1fr))}

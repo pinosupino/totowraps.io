@@ -656,7 +656,7 @@
     const nearOthers=near.filter(r=>r.nearMisses!==near[0]?.nearMisses).slice(0,4);
     screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${nearLeaders.length ? `<div class="fw-near-hero"><b>${nearLeaders[0].nearMisses}</b><strong>${nearLeaders.map(r=>esc(r.name)).join(' · ')}</strong><small>Near misses${nearLeaders.length>1?' each':''}</small></div>${nearOthers.map(r=>`<div><strong>${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')}` : 'No near misses yet'}</div>`));
     const modes=state.recapModes||[];
-    screens.splice(11,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><small>${m.count} ${word(m.count,'game','games')}</small>${(m.details||[]).map(([label,value])=>`<div class="fw-mode-stat"><b>${esc(String(value))}</b><small>${esc(label)}</small></div>`).join('')}<small>${esc(m.copy)}</small></article>`).join('')}</div>`):'');
+    screens.splice(11,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article class="${m.name==='First Take of the Day'||(i===modes.length-1 && modes.filter(x=>x.name!=='First Take of the Day').length%2===1)?'fw-mode-wide':''}" data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><small>${m.count} ${word(m.count,'game','games')}</small><div class="fw-mode-details" style="--mode-count:${Math.max(1,(m.details||[]).length)}">${(m.details||[]).map(([label,value])=>`<div class="fw-mode-stat"><b>${esc(String(value))}</b><small>${esc(label)}</small></div>`).join('')}</div><small>${esc(m.copy)}</small></article>`).join('')}</div>`):'');
     screens.splice(12,0,cfg.media?.length?screen('Production memories','Previously on TotoWrap®…','The numbers tell one story. The footage tells another.',`<div class="fw-media">${cfg.media.filter(m=>m.url).map(m=>`<figure>${m.type.startsWith('video/')?`<video controls playsinline ${m.audio?'':'muted'} src="${esc(m.url)}"></video>`:`<img src="${esc(m.url)}" alt="${esc(m.caption||m.name)}">`}<figcaption>${esc(m.caption||'')}</figcaption></figure>`).join('')}</div>`):'');
     screens.push(screen('TOTOWRAPPED','Final standings.','',thankYouStandings(data),'final-recap-shirt-screen fw-high-density'));
     return screens.map((html,i)=>html&&html.replace('<section class="final-recap-screen ',`<section data-chapter="${Math.min(i+1,15)}" class="final-recap-screen `)).filter(Boolean);
@@ -691,7 +691,7 @@
     try{
       await document.fonts?.ready;
       if(!window.html2canvas) await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});
-      const width=screen.clientWidth, height=width*16/9;
+      const width=540, height=960;
       const brand=new Image();brand.src=new URL('imgs/totoswrap.png',document.baseURI).href;await brand.decode();
       const paper=getComputedStyle(screen).getPropertyValue('--paper').trim();
       const canvas=await window.html2canvas(screen,{scale:1080/width,useCORS:true,backgroundColor:paper,onclone:async(doc,copy)=>{
@@ -700,8 +700,14 @@
         copy.classList.add('fw-export');
         for(const [key,value] of Object.entries({height:'auto','min-height':(height-width*.14)+'px',width:width+'px','max-height':'none',overflow:'visible','border-radius':'0'}))copy.style.setProperty(key,value,'important');
         copy.scrollTop=0;
+        copy.style.setProperty('padding','24px','important');
+        copy.style.setProperty('max-width','none','important');
+        copy.style.setProperty('min-height','884px','important');
         await doc.fonts?.ready;
         await Promise.all([...copy.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
+        if(copy.querySelector('.fw-mosaic')){
+          for(let density=1;density>=.65 && copy.scrollHeight>884;density-=.05)copy.style.setProperty('--mode-density',String(density-.05));
+        }
       }});
       const output=document.createElement('canvas');output.width=1080;output.height=1920;const ctx=output.getContext('2d');ctx.fillStyle=paper;ctx.fillRect(0,0,1080,1920);
       const footer=152, ratio=Math.min(1080/canvas.width,(1920-footer)/canvas.height);ctx.drawImage(canvas,(1080-canvas.width*ratio)/2,(1920-footer-canvas.height*ratio)/2,canvas.width*ratio,canvas.height*ratio);
