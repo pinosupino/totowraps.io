@@ -1537,8 +1537,8 @@ async function exportProjectBackup() {
 let DISPLAY_TOTAL_DAYS = 39;
 function finalWrapReady(){
  const dates=getProjectGameDates();
- const completed=new Set(getHistoryEntries().filter(d=>d.wrapTime&&(d.unit||'main')==='main').map(d=>displayToISO(d.date)));
- return dates.length>=DISPLAY_TOTAL_DAYS && dates.every(d=>completed.has(d)) && !Object.values(getLiveGames()).some(d=>!d.wrapTime);
+ const completed=new Set((S.days||[]).filter(d=>d.wrapTime&&(d.unit||'main')==='main').map(d=>displayToISO(d.date)));
+ return dates.length>=DISPLAY_TOTAL_DAYS && dates.every(d=>completed.has(d)) && Object.keys(getLiveGames()).length===0 && !S.today;
 }
 function recapModeDetails(name, entries) {
  const totals=new Map(), victims=new Map(), pairs=new Map(), holders=new Map();
