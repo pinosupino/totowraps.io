@@ -1565,8 +1565,8 @@ function recapLeadHistory(days){
  for(const [date,g] of Object.entries(ftoStore()))if(g.result)events.push({date,time:g.result,fto:ftoWinners(g)});
  days.forEach((d,i)=>events.push({date:displayToISO(d.date),time:d.wrapTime,day:d,index:i}));
  events.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
- for(const e of events){if(e.fto){for(const n of e.fto){const r=byName.get(n);if(r)r.score++;}}else{const d=e.day;for(const n of (d.noWinner?[]:(d.winners||(d.winner?[{name:d.winner}]:[])).map(w=>w.name))){const r=byName.get(n);if(r){r.score+=Number(d.points)||0;r.wins++;}}for(const p of [...(d.penalties||[]),...(d.stealNoBetPenalties||[])]){const r=byName.get(p.name);if(r)r.score+=Number(p.points)||0;}}
- const leader=[...rows].sort(compareRecapStandings)[0];if(!leader||leader.score<=0)continue;if(previous&&previous!==leader.name)changes.push({dayIndex:e.index??days.findIndex(d=>displayToISO(d.date)===e.date),from:previous,to:leader.name});previous=leader.name;
+ for(const e of events){if(e.fto){for(const n of e.fto){const r=byName.get(n);if(r){r.score++;r.wins++;}}}else{const d=e.day;for(const n of (d.noWinner?[]:(d.winners||(d.winner?[{name:d.winner}]:[])).map(w=>w.name))){const r=byName.get(n);if(r){r.score+=Number(d.points)||0;r.wins++;}}for(const p of [...(d.penalties||[]),...(d.stealNoBetPenalties||[])]){const r=byName.get(p.name);if(r)r.score+=Number(p.points)||0;}}
+ const sorted=[...rows].sort(compareRecapStandings);const prior=byName.get(previous);const leader=prior&&sorted[0]?.score===prior.score&&sorted[0]?.wins===prior.wins?prior:sorted[0];if(!leader||leader.score<=0)continue;if(previous&&previous!==leader.name)changes.push({dayIndex:e.index??days.findIndex(d=>displayToISO(d.date)===e.date),from:previous,to:leader.name});previous=leader.name;
  }return changes;
 }
 function publishRecapState(){
@@ -5883,7 +5883,7 @@ function getStandingsEntries() {
   const standingsPlayers = getSortedPlayerRoster().map(player => ({
     player,
     score: (Number(S.scores[player.name]) || 0) + ftoPointsFor(player.name),
-    wins: getBoardPlayerStats(player.name).wins
+    wins: getBoardPlayerStats(player.name).wins + ftoPointsFor(player.name)
   })).sort((a, b) => {
     return compareRecapStandings({...a,name:a.player.name},{...b,name:b.player.name});
   });
@@ -6018,7 +6018,7 @@ function renderBoard(view='list') {
     <div class="board-row">
       <div class="board-rank${medalRankClass}">${rank}</div>
       <button class="board-player-name" type="button" data-board-player="${esc(openKey)}" title="${esc(p.name)}"><span class="board-player-name-text">${esc(p.name)}</span>${danger ? `<span class="danger-label" title="${missedDays} consecutive shooting days without a bet"><span aria-hidden="true">⚠️</span> ${missedDays}</span>` : ''}</button>
-      <div class="board-player-wins">${wins} Wrap${ftoWins?` · ${ftoWins} FTO`:``}</div>
+      <div class="board-player-wins">${wins-ftoWins} Wrap${ftoWins?` · ${ftoWins} FTO`:``}</div>
       <div class="board-player-points accent"><strong>${score}</strong><span class="mono dim">${countWord(score, 'pt', 'pts')}</span></div>
     </div>
     ${isOpen ? renderBoardPlayerStats(p.name) : ''}

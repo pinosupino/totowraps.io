@@ -352,7 +352,7 @@
       });
 
       for(const p of day.penalties||[]) runningScores.set(p.name,(runningScores.get(p.name)||0)+Number(p.points||0));
-      if((day.unit||"main")==="main") for(const f of source.recapFTO||[]) if(isoDate(f.date)===isoDate(day.date)) for(const n of f.winners) runningScores.set(n,(runningScores.get(n)||0)+1);
+      if((day.unit||"main")==="main") for(const f of source.recapFTO||[]) if(isoDate(f.date)===isoDate(day.date)) for(const n of f.winners) {runningScores.set(n,(runningScores.get(n)||0)+1);runningWins.set(n,(runningWins.get(n)||0)+1);}
       const rankedLeaders = [...runningScores.entries()].sort((a,b) =>
         b[1]-a[1] ||
         (runningWins.get(b[0]) || 0) - (runningWins.get(a[0]) || 0)
@@ -382,7 +382,7 @@
       avgGap:player.gaps.length ? player.gaps.reduce((sum,value) => sum + value,0) / player.gaps.length : null,
       winRate:player.bets > 0 ? player.wins / player.bets : null
     }));
-    const leaderboard = [...list].sort((a,b) => b.score-a.score || b.wins-a.wins || a.name.localeCompare(b.name));
+    const leaderboard = [...list].map(p=>{const ftoWins=(source.recapFTO||[]).filter(f=>(f.winners||[]).includes(p.name)).length;return {...p,score:p.score+ftoWins,wins:p.wins+ftoWins};}).sort((a,b) => b.score-a.score || b.wins-a.wins || a.name.localeCompare(b.name));
     const accuracyEligible = [...list].filter(item => item.avgGap !== null);
     const mostAccurateRanking = [...accuracyEligible].sort((a,b) => a.avgGap-b.avgGap || b.bets-a.bets);
     const leastAccurateRanking = [...accuracyEligible].sort((a,b) => b.avgGap-a.avgGap || b.bets-a.bets);
