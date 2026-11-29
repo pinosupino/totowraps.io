@@ -1377,3 +1377,20 @@ body .fw-studio .fw-studio-header{padding-right:36px}body .fw-studio .fw-studio-
 html body dialog.fw-studio[open]{position:fixed!important;inset:50% auto auto 50%!important;transform:translate(-50%,-50%)!important;translate:none!important;margin:0!important;width:min(440px,calc(100vw - 32px))!important;max-width:calc(100vw - 32px)!important;height:auto!important;max-height:calc(100dvh - 40px)!important;overflow-y:auto!important;overflow-x:hidden!important;box-sizing:border-box!important;}
 html body dialog.fw-studio::backdrop{background:rgba(0,0,0,.68)!important;}
 html:has(dialog.fw-studio[open]),body:has(dialog.fw-studio[open]){overflow:hidden!important;}
+/* TOTOWRAPPED editorial refinements */
+.final-recap .final-recap-opening-screen .final-recap-copy,.final-recap .final-recap-shirt-screen .final-recap-copy{font-size:clamp(15px,4.4cqw,20px);font-weight:400;line-height:1.65;text-align:left;width:100%;max-width:100%;padding:12px 4px;white-space:normal;overflow-wrap:normal;}
+.final-recap .fw-letter-signature{display:block;text-align:right;font-family:Georgia,serif;font-style:italic;font-weight:400;font-size:1.3em;margin-top:24px;}
+.final-recap .fw-project-screen .final-recap-title{width:100%;margin:auto 0 0;text-align:left;}
+.final-recap .fw-project-number{display:block;font-size:clamp(76px,29cqw,155px);line-height:.95;letter-spacing:-.08em;font-weight:900;}
+.final-recap .fw-project-label{display:block;font-size:clamp(24px,8cqw,42px);margin-top:12px;}
+.final-recap .fw-project-screen .final-recap-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:auto 0;width:100%;}
+.final-recap .fw-project-screen .final-recap-stat strong{font-size:clamp(28px,10cqw,52px);}.final-recap .fw-project-screen .final-recap-stat span{font-size:14px;}
+.final-recap .final-recap-screen .final-recap-showcase-card b{display:block;width:fit-content;max-width:100%;background:var(--ink);color:var(--paper)!important;border-radius:12px;padding:7px 12px;font-size:clamp(18px,6cqw,30px);line-height:1.2;overflow-wrap:normal;word-break:normal;hyphens:none;margin:6px auto;}
+.final-recap .final-recap-screen[data-chapter="12"]{--paper:#E8DFC8;--ink:#302C24;}
+.final-recap .final-recap-screen .final-recap-podium{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;width:100%;height:auto;min-height:0;margin:auto 0;align-items:stretch;}
+.final-recap .final-recap-screen .final-recap-podium-place{width:100%;height:auto;min-height:120px;max-width:none;box-sizing:border-box;border-radius:18px!important;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;padding:14px 8px;}
+.final-recap .final-recap-screen .final-recap-podium-place[data-place="1"]{grid-column:1/-1;min-height:180px;}
+.final-recap .final-recap-screen .final-recap-place-num{font-size:clamp(34px,12cqw,64px);line-height:1;position:static;}
+.final-recap .final-recap-screen .final-recap-place-name{font-size:clamp(17px,5.5cqw,28px);margin:0;overflow-wrap:normal;}.final-recap .final-recap-screen [data-place="1"] .final-recap-place-name{font-size:clamp(24px,9cqw,44px);}
+.final-recap .final-recap-screen .final-recap-thankyou-standings,.final-recap .final-recap-screen .final-recap-thankyou-top,.final-recap .final-recap-screen .final-recap-thankyou-rest{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-height:none;overflow:visible;}
+.final-recap .final-recap-screen .final-recap-thankyou-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:12px 0!important;align-items:center;}.final-recap .final-recap-screen .final-recap-thankyou-row strong{font-size:clamp(15px,4.5cqw,20px);}.final-recap .final-recap-screen .final-recap-thankyou-row>span{font-size:clamp(11px,3.3cqw,15px);white-space:nowrap;}

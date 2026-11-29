@@ -449,7 +449,7 @@
   }
   function groupedFinalLeaderboard(data) {
     return rankedFinalLeaderboard(data).reduce((groups,entry) => {
-      if (!Number.isInteger(entry.rank)) return groups;
+      if (!Number.isInteger(entry.rank) || entry.score <= 0) return groups;
       const previous = groups[groups.length - 1];
       if (previous && previous.rank === entry.rank) {
         previous.players.push(entry);
@@ -589,14 +589,15 @@
   function buildScreens(data, cfg={}) {
     const projectDays = data.days.length;
     const projectMainDays = displayedProjectTotalDays(projectDays);
-    const openingTitle = `<span class="final-recap-opening-title"><span style="--opening-title-index:0">The</span><span style="--opening-title-index:1">Final</span><span style="--opening-title-index:2">Wrap</span></span>`;
+    const openingTitle = `TOTOWRAPPED`;
     const openingCopy = 'Every minute. Every bet. Every shooting day.';
-    const projectDayTitle = `<span class="final-recap-title-left"><span class="final-recap-title-line">${projectMainDays} ${word(projectMainDays,'Shooting day','Shooting days')}</span></span>`;
+    const projectDayTitle = `<span class="fw-project-number">${projectMainDays}</span><span class="fw-project-label">${word(projectMainDays,'Shooting day','Shooting days')}</span>`;
     const players = data.list.length;
     const podiumByRank = new Map(groupedFinalLeaderboard(data).filter(group => group.rank <= 3).map(group => [group.rank,group]));
-    const podiumOrder = [podiumByRank.get(2),podiumByRank.get(1),podiumByRank.get(3)];
+    const podiumOrder = [podiumByRank.get(1),podiumByRank.get(2),podiumByRank.get(3)];
     const podiumHtml = `<div class="final-recap-podium">${podiumOrder.map((group,index) => {
-      const place = [2,1,3][index];
+      const place = index+1;
+      if(!group)return '';
       return `<div class="final-recap-podium-place" data-place="${place}">
         <span class="final-recap-place-num">${place}</span>
         <strong class="final-recap-place-name">${rankedGroupNames(group)}</strong>
@@ -646,8 +647,8 @@
         </div>`
       : '<div class="final-recap-empty">Nobody landed an exact bet.</div>';
     const screens = [
-      screen('TOTOWRAPPED',openingTitle,(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><br>"+esc(cfg.signature):""),'','final-recap-opening-screen'),
-      screen('The project in numbers',projectDayTitle,'',`<div class="final-recap-stat-grid">${stat(players,word(players,'Player','Players'))}${stat(data.totalBets,word(data.totalBets,'Bet placed','Bets placed'))}${stat(data.totalForgot,word(data.totalForgot,'Forgotten bet','Forgotten bets'))}</div>`),
+      screen('TOTOWRAPPED',openingTitle,(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><span class=\"fw-letter-signature\">"+esc(cfg.signature)+"</span>":""),'','final-recap-opening-screen'),
+      screen('The project in numbers',projectDayTitle,'',`<div class="final-recap-stat-grid">${stat(players,word(players,'Player','Players'))}${stat(data.totalBets,word(data.totalBets,'Bet placed','Bets placed'))}${stat(data.totalForgot,word(data.totalForgot,'Forgotten bet','Forgotten bets'))}</div>`,'fw-project-screen'),
       screen('Perfect timing',`<span class="final-recap-number">${data.exactDays}</span> exact ${word(data.exactDays,'bet','bets')}`,'',exactCards,'final-recap-exact-screen'),
       screen('Nobody won',`<span class="final-recap-number">${data.noWinnerEntries.length}</span> no-winner ${word(data.noWinnerEntries.length,'day','days')}`,'Expected wrap compared with the official wrap.',noWinnerRows(data.noWinnerEntries)),
       screen('Accuracy award',accuracyTitle('Most accurate'),accuracyCopy,`<div class="final-recap-stat-grid">${stat(compactTime(data.mostAccurate?.avgGap),'Average distance')}${stat(data.mostAccurate?.bets || 0,word(data.mostAccurate?.bets || 0,'Bet measured','Bets measured'))}${stat(data.mostAccurate?.wins || 0,word(data.mostAccurate?.wins || 0,'Win','Wins'))}</div>${runnerUpRows(data.mostAccurateRanking,player => compactTime(player.avgGap))}`,'final-recap-accuracy-screen',accuracyName(data.mostAccurate,'is-green')),
@@ -676,7 +677,7 @@
       </div>`),
       screen('The race for first','Leaderboard lead changes',`${data.leadChanges.length} ${word(data.leadChanges.length,'change','changes')} at the top of the standings.`,leadChangeRows(data.leadChanges),'final-recap-lead-screen'),
       screen('Final standings','The podium','Third place. Second place. And the winner.',podiumHtml),
-      screen('','Thank you!',esc(cfg.closingMessage||'').replace(/\n/g,'<br>')+(cfg.closingSignature?'<br><br>'+esc(cfg.closingSignature):''),`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
+      screen('','Thank you!',esc(cfg.closingMessage||'').replace(/\n/g,'<br>')+(cfg.closingSignature?'<br><span class="fw-letter-signature">'+esc(cfg.closingSignature)+'</span>':''),`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
     ];
     const near=state.recapNear||[];
     screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${near.slice(0,5).map((r,i)=>`<div><strong>${i+1}. ${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')||'No eligible players yet'}</div>`));
@@ -720,7 +721,7 @@
       const add=(text,size=34,weight=500,align='center')=>{if(text)blocks.push({type:'text',text,size,weight,align});};
       const row=(cells)=>blocks.push({type:'row',cells});
       add(txt(clone.querySelector('.fw-kicker')),28,750,'left');
-      add(txt(clone.querySelector('.final-recap-title')),82,850);
+      add(txt(clone.querySelector('.final-recap-title')),76,850);
       for(const n of steps(clone)){
         if(n.matches('.final-recap-stat')){blocks.push({type:'stat',value:txt(n.querySelector('strong')),label:txt(n.querySelector('span'))});}
         else if(n.matches('.final-recap-runner-ups,.final-recap-exact-others,.fw-near,.final-recap-thankyou-standings')){const rows=n.matches('.final-recap-thankyou-standings')?n.querySelectorAll('.final-recap-thankyou-row'):n.children;for(const r of rows)row([...r.children].map(c=>txt(c)));}
@@ -729,21 +730,22 @@
         else if(n.matches('.final-recap-podium-place')){blocks.push({type:'podium',cells:[...n.children].map(c=>txt(c)),place:n.dataset.place});}
         else if(n.matches('.final-recap-title-player'))add(txt(n),66,850);
         else if(n.matches('.final-recap-copy'))add(txt(n),34,500);
-        else {const children=[...n.children];if(children.length>1){add(txt(children[0]),26,700);add(txt(children[1]),48,800);for(const c of children.slice(2))add(txt(c),30,600);}else add(txt(n),36,650);}
+        else {const children=[...n.children];if(n.matches('.final-recap-showcase-card') && children.length>2 && children[2].matches('b')){add(txt(children[0]),28,700);add(txt(children[1]),62,850);add(txt(children[2]),58,850);for(const c of children.slice(3))add(txt(c),30,500);}else if(children.length>1){add(txt(children[0]),26,700);add(txt(children[1]),48,800);for(const c of children.slice(2))add(txt(c),30,600);}else add(txt(n),36,650);}
       }
       // Preserve the story's hierarchy: headlines, metric blocks and aligned ranking rows.
       const grouped=[];for(const b of blocks){if(b.type==='stat'){const last=grouped.at(-1);if(last?.type==='stats')last.items.push(b);else grouped.push({type:'stats',items:[b]});}else grouped.push(b);}
       const font=(size,weight)=>{ctx.font=`${weight} ${size}px "Google Sans Flex", sans-serif`;};
       const wrap=(text,width)=>{const lines=[];for(const paragraph of String(text).split(/\n/)){let line='';for(const word of paragraph.split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>width&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);}return lines;};
       const fit=(text,size,weight,width)=>{font(size,weight);return Math.min(size,size*width/Math.max(1,ctx.measureText(text).width));};
-      const draw=(scale,paint)=>{let y=120;const W=920;const text=(t,x,yy,size,weight,align='center',color=ink)=>{font(size,weight);if(paint){ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(t,x,yy);}};
+      const draw=(scale,paint)=>{let y=155;const W=920;const text=(t,x,yy,size,weight,align='center',color=ink)=>{font(size,weight);if(paint){ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(t,x,yy);}};
         const line=()=>{if(paint){ctx.strokeStyle=ink;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(80,y);ctx.lineTo(1000,y);ctx.stroke();ctx.globalAlpha=1;}};
         for(const b of grouped){if(b.type==='text'){const size=b.size*scale;font(size,b.weight);const lines=wrap(b.text,W);for(const l of lines){text(l,b.align==='left'?80:540,y,fit(l,size,b.weight,W),b.weight,b.align);y+=size*1.18;}y+=22*scale;}
           else if(b.type==='stats'){const cw=W/b.items.length;for(const [i,it] of b.items.entries()){const x=80+cw*(i+.5);text(it.value,x,y,fit(it.value,60*scale,850,cw-16),850);text(it.label,x,y+70*scale,fit(it.label,25*scale,600,cw-16),600);}y+=115*scale;line();y+=20*scale;}
-          else if(b.type==='row'||b.type==='podium'){const cells=b.cells.filter(Boolean);const h=(b.type==='podium'?100:62)*scale;const widths=cells.length===3?[.13,.49,.38]:cells.map(()=>1/cells.length);let x=80;if(b.type==='podium'&&paint){ctx.fillStyle=({'1':'#f2da91','2':'#c4c9ce','3':'#bd8969'})[b.place]||paper;ctx.fillRect(80,y,W,h-5);}for(let i=0;i<cells.length;i++){const w=W*widths[i],v=cells[i].replace(/\s+/g,' ');const size=fit(v,(i===1?35:28)*scale,i===1?800:600,w-18);text(v,x+9,y+(h-size)/2,size,i===1?800:600,'left',b.type==='podium'?'#202124':ink);x+=w;}y+=h;if(b.type==='row')line();}
+          else if(b.type==='row'||b.type==='podium'){const cells=b.cells.filter(Boolean);const h=(b.type==='podium'?150:76)*scale;const widths=cells.length===3?[.13,.49,.38]:cells.map(()=>1/cells.length);let x=80;if(b.type==='podium'&&paint){ctx.fillStyle=({'1':'#f2da91','2':'#c4c9ce','3':'#bd8969'})[b.place]||paper;ctx.fillRect(80,y,W,h-5);}for(let i=0;i<cells.length;i++){const w=W*widths[i],v=cells[i].replace(/\s+/g,' ');const size=fit(v,(i===1?35:28)*scale,i===1?800:600,w-18);text(v,x+9,y+(h-size)/2,size,i===1?800:600,'left',b.type==='podium'?'#202124':ink);x+=w;}y+=h;if(b.type==='row')line();}
           else if(b.type==='media'){const m=b.media,w=m?.videoWidth||m?.naturalWidth,h=m?.videoHeight||m?.naturalHeight;const mh=260*scale;if(w&&h&&paint){const r=Math.min(W/w,mh/h);ctx.drawImage(m,(1080-w*r)/2,y,w*r,h*r);}y+=mh;if(b.text){text(b.text,540,y,fit(b.text,26*scale,500,W),500);y+=35*scale;}y+=12*scale;}}
         return y;};
-      let scale=1;while(draw(scale,false)>1770&&scale>.2)scale*=.94;canvas.height=Math.max(1920,Math.ceil(draw(scale,false)+150));ctx.fillStyle=paper;ctx.fillRect(0,0,1080,canvas.height);ctx.textBaseline='top';ctx.fillStyle=ink;ctx.font='800 28px "Google Sans Flex", sans-serif';ctx.textAlign='left';ctx.fillText('TOTOWRAPPED',80,54);ctx.textAlign='right';ctx.fillText(`${screenIndex+1} / ${recap.querySelectorAll('.final-recap-screen').length}`,1000,54);draw(scale,true);
+      let scale=1;canvas.height=Math.max(1920,Math.ceil(draw(scale,false)+250));ctx.fillStyle=paper;ctx.fillRect(0,0,1080,canvas.height);ctx.textBaseline='top';ctx.fillStyle=ink;ctx.font='800 28px "Google Sans Flex", sans-serif';ctx.textAlign='left';ctx.fillText('TOTOWRAPPED',80,54);ctx.textAlign='right';ctx.fillText(`${screenIndex+1} / ${recap.querySelectorAll('.final-recap-screen').length}`,1000,54);draw(scale,true);
+      const logo=new Image();logo.src='imgs/totoswrap.png';await logo.decode();const lw=230,lh=lw*logo.naturalHeight/logo.naturalWidth;ctx.drawImage(logo,(1080-lw)/2,canvas.height-70-lh,lw,lh);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     }catch(err){console.error(err);alert('Could not export this slide. Media may require Firebase CORS access.');}finally{button.disabled=false;button.textContent='Share slide ↓';}
   }

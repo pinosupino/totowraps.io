@@ -5889,14 +5889,16 @@ function getStandingsEntries() {
   });
   let previousRank = null;
   let previousScore = null;
+  let previousWins = null;
 
   return standingsPlayers.map((entry, i) => {
-    if (entry.score !== previousScore) {
+    if (entry.score !== previousScore || entry.wins !== previousWins) {
       previousRank = i + 1;
     }
 
     const rank = previousRank;
     previousScore = entry.score;
+    previousWins = entry.wins;
 
     return { ...entry, rank };
   });
