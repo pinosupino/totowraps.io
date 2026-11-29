@@ -200,9 +200,11 @@
     return days.filter(day => day?.wrapTime);
   };
   const displayedProgressIsFinal = () => {
+    return state?.recapReady === true;
+    /*
     const text = document.querySelector('.hdr-day')?.textContent || '';
     const match = text.match(/Day\s+(\d+)\s*\/\s*(\d+)/i);
-    return Boolean(match && Number(match[1]) === Number(match[2]));
+    return Boolean(match && Number(match[1]) === Number(match[2])); */
   };
   const displayedProjectTotalDays = fallback => {
     const text = document.querySelector('.hdr-day')?.textContent || '';
@@ -300,7 +302,7 @@
         if (winners.has(player.name)) {
           player.wins += 1;
           if (isExactWinner(player.name, day)) player.exact += 1;
-          runningScores.set(player.name, (runningScores.get(player.name) || 0) + Number(day.points || 0));
+          runningScores.set(player.name, (runningScores.get(player.name) || 0) + Number((day.winners||[]).find(w=>w.name===player.name)?.points ?? day.points ?? 0));
           runningWins.set(player.name, (runningWins.get(player.name) || 0) + 1);
         }
       });
@@ -349,6 +351,8 @@
         }
       });
 
+      for(const p of day.penalties||[]) runningScores.set(p.name,(runningScores.get(p.name)||0)+Number(p.points||0));
+      if((day.unit||"main")==="main") for(const f of source.recapFTO||[]) if(isoDate(f.date)===isoDate(day.date)) for(const n of f.winners) runningScores.set(n,(runningScores.get(n)||0)+1);
       const rankedLeaders = [...runningScores.entries()].sort((a,b) =>
         b[1]-a[1] ||
         (runningWins.get(b[0]) || 0) - (runningWins.get(a[0]) || 0)
@@ -425,6 +429,7 @@
     </div>`;
   }
   function rankedFinalLeaderboard(data) {
+    if(Array.isArray(state?.recapBoard))return state.recapBoard;
     let previousRank = 0;
     let previousScore = null;
     let previousWins = null;
@@ -444,7 +449,7 @@
   }
   function groupedFinalLeaderboard(data) {
     return rankedFinalLeaderboard(data).reduce((groups,entry) => {
-      if (entry.score <= 0) return groups;
+      if (!Number.isInteger(entry.rank)) return groups;
       const previous = groups[groups.length - 1];
       if (previous && previous.rank === entry.rank) {
         previous.players.push(entry);
@@ -581,7 +586,7 @@
     </section>`;
   }
 
-  function buildScreens(data) {
+  function buildScreens(data, cfg={}) {
     const projectDays = data.days.length;
     const projectMainDays = displayedProjectTotalDays(projectDays);
     const openingTitle = `<span class="final-recap-opening-title"><span style="--opening-title-index:0">The</span><span style="--opening-title-index:1">Final</span><span style="--opening-title-index:2">Wrap</span></span>`;
@@ -640,8 +645,8 @@
           ${exactGroups.length > 1 ? `<div class="final-recap-exact-others">${exactGroups.slice(1).flatMap(item => item.names.map(name => ({ name, exact:item.exact }))).map(item => `<div><strong>${esc(item.name)}</strong><span>${item.exact} exact ${word(item.exact,'day','days')}</span></div>`).join('')}</div>` : ''}
         </div>`
       : '<div class="final-recap-empty">Nobody landed an exact bet.</div>';
-    return [
-      screen('TotoSWrap final recap',openingTitle,openingCopy,'','final-recap-opening-screen'),
+    const screens = [
+      screen('TotoSWrap final recap',cfg.openingTitle?esc(cfg.openingTitle):openingTitle,(cfg.subtitle?esc(cfg.subtitle)+"<br><br>":"")+(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><br>"+esc(cfg.signature):""),'','final-recap-opening-screen'),
       screen('The project in numbers',projectDayTitle,'',`<div class="final-recap-stat-grid">${stat(players,word(players,'Player','Players'))}${stat(data.totalBets,word(data.totalBets,'Bet placed','Bets placed'))}${stat(data.totalForgot,word(data.totalForgot,'Forgotten bet','Forgotten bets'))}</div>`),
       screen('Perfect timing',`<span class="final-recap-number">${data.exactDays}</span> exact ${word(data.exactDays,'bet','bets')}`,'',exactCards,'final-recap-exact-screen'),
       screen('Nobody won',`<span class="final-recap-number">${data.noWinnerEntries.length}</span> no-winner ${word(data.noWinnerEntries.length,'day','days')}`,'Expected wrap compared with the official wrap.',noWinnerRows(data.noWinnerEntries)),
@@ -669,14 +674,17 @@
         ${splitShowcaseAward('Most forgotten bets',data.mostForgot?.name || '—',data.mostForgot ? `${data.mostForgot.forgot} forgotten ${word(data.mostForgot.forgot,'bet','bets')}` : '—','red')}
         ${splitShowcaseAward('Longest winning streak',data.longestStreak.length ? data.longestStreak.map(item => item.name).join(', ') : '—',data.longestStreak.length ? `${data.longestStreak[0].longestWinStreak} consecutive ${word(data.longestStreak[0].longestWinStreak,'win','wins')}` : '—','gold')}
       </div>`),
-      screen('Caught on camera','Reaction replay','',`<div class="final-recap-reaction-grid">
-        ${reactionCard('Winner','media/edoardo-win-vertical.MP4','green')}
-        ${reactionCard('Loser','media/giulia-loss.MP4','red')}
-      </div>`),
       screen('The race for first','Leaderboard lead changes',`${data.leadChanges.length} ${word(data.leadChanges.length,'change','changes')} at the top of the standings.`,leadChangeRows(data.leadChanges),'final-recap-lead-screen'),
       screen('Final standings','The podium','Third place. Second place. And the winner.',podiumHtml),
-      screen('','Thank you!','',`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
+      screen('',esc(cfg.closingTitle||'Thank you!'),esc(cfg.closingMessage||''),`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
     ];
+    const near=state.recapNear||[];
+    screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${near.slice(0,5).map((r,i)=>`<div><strong>${i+1}. ${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')||'No eligible players yet'}</div>`));
+    const modes=state.recapModes||[];
+    screens.splice(10,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><b>${m.count}</b><small>${esc(cfg.jokes?.[m.name]||m.copy)}</small></article>`).join('')}</div>`):'');
+    screens.splice(12,0,cfg.media?.length?screen('Production memories','Previously on TotoWrap®…','The numbers tell one story. The footage tells another.',`<div class="fw-media">${cfg.media.filter(m=>m.url).map(m=>`<figure>${m.type.startsWith('video/')?`<video controls playsinline ${m.audio?'':'muted'} src="${esc(m.url)}"></video>`:`<img src="${esc(m.url)}" alt="${esc(m.caption||m.name)}">`}<figcaption>${esc(m.caption||'')}</figcaption></figure>`).join('')}</div>`):'');
+    const sequence=cfg.chapters||screens.map((_,id)=>({id,enabled:true}));
+    return sequence.filter(c=>c.enabled&&screens[c.id]).map(c=>{let html=screens[c.id];if(c.title)html=html.replace(/(<div class="final-recap-title">)[\s\S]*?(<\/div>)/,(_,a,b)=>a+esc(c.title)+b);if(c.copy)html=html.replace('</section>',`<p class="final-recap-copy">${esc(c.copy)}</p></section>`);return html;});
   }
 
   function updateScreen(next) {
@@ -761,15 +769,21 @@
       document.documentElement.style.overflow = '';
     },450);
   }
-  async function openRecap() {
-    if (!state || recap) return;
+  async function openRecap(event) {
+    const preview=event?.detail?.preview===true && state?.recapAdmin;
+    if (!state || recap || (!preview&&!state.recapReady)) return;
+    let cfg=event?.detail?.config||{};
+    const request=(name,detail={})=>new Promise((resolve,reject)=>{window.dispatchEvent(new CustomEvent(name,{detail:{...detail,resolve,reject}}));});
+    try{if(!preview)cfg=await request('totowrap-load-final-config');cfg={...cfg,media:await Promise.all((cfg.media||[]).map(async m=>{try{return {...m,url:await request('totowrap-resolve-final-media',{path:m.path})};}catch{return m;}}))};}catch(e){console.error(e);}
+
     const data = calculate(state);
     data.finalStandingsImageSrc = await createFinalStandingsImageSrc(data);
-    const screens = buildScreens(data);
+    const screens = buildScreens(data,cfg);
+    if(!screens.length)return;
     recap = document.createElement('div');
     recap.className = 'final-recap';
     recap.innerHTML = `
-      <div class="final-recap-top"><img class="final-recap-logo" src="imgs/totowrap.png" alt="TotoWrap"></div>
+      <button class="fw-exit" type="button" data-fw-exit>×</button><div class="final-recap-top"><img class="final-recap-logo" src="imgs/totowrap.png" alt="TotoWrap"></div>
       <div class="final-recap-track">${screens.join('')}</div>
       <div class="final-recap-progress">${screens.map((_,index) => `<button class="final-recap-dot${index===0?' on':''}" type="button" data-recap-screen="${index}" aria-label="Open recap screen ${index+1}"></button>`).join('')}</div>`;
     document.body.appendChild(recap);
@@ -835,6 +849,8 @@
     updateScreen(0);
     requestAnimationFrame(() => recap?.classList.add('is-open'));
     recap.addEventListener('click', event => {
+      if(event.target.closest('[data-fw-exit]')){closeRecap();if(preview)window.dispatchEvent(new CustomEvent('totowrap-return-studio',{detail:cfg}));return;}
+      if(event.target.closest('.fw-media'))return;
       const dot = event.target.closest('[data-recap-screen]');
       if (dot) {
         const requestedScreen = Number(dot.dataset.recapScreen);
@@ -863,7 +879,7 @@
     const button = document.createElement('button');
     button.className = 'final-recap-entry';
     button.type = 'button';
-    button.textContent = 'View TotoSWrap Recap';
+    button.textContent = 'THE FINAL WRAP';
     button.addEventListener('click', openRecap);
     document.body.appendChild(button);
   }
