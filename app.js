@@ -3441,7 +3441,7 @@ function render() {
   scheduleBootLoaderHide();
   
   scheduleWinnerConfetti();
-  publishRecapState();
+  try { publishRecapState(); } catch (error) { console.error("Final recap state failed", error); }
 }
 
 function renderAdminLoading() {
@@ -9624,8 +9624,8 @@ ${hasCurrentDay ? `
 ` : ''}
 <p class="mono dim mt8" style="margin-bottom:12px">This will erase all data permanently for everyone.</p>
 <button class="btn btn-d" id="reset-btn">Reset Entire Game</button>
-</div></div>
-<div class="settings-subview" ${_settingsView==='general'?'':'hidden'}><div class="card"><div class="card-lbl">THE FINAL WRAP</div><button class="btn" id="final-wrap-studio">Open Studio</button></div></div>
+</div>
+<div class="card"><div class="card-lbl">THE FINAL WRAP</div><button class="btn" id="final-wrap-studio">Open Studio</button></div></div>
 <div class="settings-subview" ${_settingsView==='extra'?'':'hidden'}>
   ${renderExtraRules()}
 </div></div>`;
@@ -10692,7 +10692,7 @@ if (LOCAL_TEST_MODE) {
 
     render();
 
-    publishRecapState();
+    try { publishRecapState(); } catch (error) { console.error("Final recap state failed", error); }
   } catch (e) {
     console.error(
       'Local test state load error:',
@@ -10725,7 +10725,7 @@ if (LOCAL_TEST_MODE) {
     _stateReady = true;
     render();
 
-    publishRecapState();
+    try { publishRecapState(); } catch (error) { console.error("Final recap state failed", error); }
 
     maybeSaveTerritoryRuleMigration();
   }, (err) => {
@@ -10833,17 +10833,19 @@ var FW_CHAPTERS=['The Final Wrap','The Project in Numbers','Perfect Timing','Nob
 async function openFinalStudio(draft){
  if(!IS_ADMIN||!currentUser)return;
  const ref=doc(db,'totowrap','finalWrapStudio');
- let cfg={};try{cfg=LOCAL_TEST_MODE?JSON.parse(localStorage.getItem('fw-studio')||'{}'):(await getDocFromServer(ref)).data()||{};}catch(e){return toast('Studio access failed: check Firestore rules','err');}
- if(draft?.chapters)cfg=draft;
+ let cfg={}, storageError=false;
+ if(draft?.chapters) { cfg=draft; storageError=!!draft._storageError; }
+ else try { cfg=LOCAL_TEST_MODE?JSON.parse(localStorage.getItem('fw-studio')||'{}'):(await getDocFromServer(ref)).data()||{}; } catch(e) { storageError=true; console.error('Studio configuration unavailable',e); }
+ cfg._storageError=storageError;
  cfg.chapters=cfg.chapters||FW_CHAPTERS.map((name,i)=>({id:i,name,enabled:true}));cfg.media=cfg.media||[];
  const el=document.createElement('dialog');el.className='fw-studio';document.body.append(el);
- const draw=()=>{el.innerHTML=`<h2>The Final Wrap Studio</h2><button class="btn" data-fw="close">Close</button><h3>Opening & Closing</h3>${['openingTitle','subtitle','letter','signature','closingTitle','closingMessage'].map(k=>`<label>${k}<textarea data-field="${k}">${esc(cfg[k]||'')}</textarea></label>`).join('')}<h3>Chapters</h3>${cfg.chapters.map((c,i)=>`<div class="fw-row"><input type="checkbox" data-enable="${i}" ${c.enabled?'checked':''}><strong>${esc(FW_CHAPTERS[c.id])}</strong><button data-move="${i}" data-dir="-1">↑</button><button data-move="${i}" data-dir="1">↓</button></div><input data-title="${i}" placeholder="Custom title" value="${esc(c.title||'')}"><textarea data-copy="${i}" placeholder="Custom copy / joke">${esc(c.copy||'')}</textarea>`).join('')}<h3>Breaking the Rules · jokes</h3>${['First Take of the Day','Steal the Day','Crown','Chained Together','TotoDerby','Fight the Boss','Crazy Day'].map(n=>`<label>${n}<input data-joke="${n}" value="${esc(cfg.jokes?.[n]||'')}"></label>`).join('')}<h3>Previously on TotoWrap®…</h3><input type="file" multiple accept="image/*,video/mp4,video/webm" data-upload>${cfg.media.map((m,i)=>`<div class="fw-row"><span>${esc(m.name)}</span><button data-media-move="${i}" data-dir="-1">↑</button><button data-media-move="${i}" data-dir="1">↓</button><button data-remove="${i}">Remove</button></div><input data-caption="${i}" placeholder="Caption" value="${esc(m.caption||'')}"><label><input type="checkbox" data-audio="${i}" ${m.audio?'checked':''}> Audio</label>`).join('')}<div class="fw-actions"><button class="btn" data-fw="preview">Private Preview</button><button class="btn" data-fw="save">Save changes</button></div>`;};
+ const draw=()=>{el.innerHTML=`<h2>The Final Wrap Studio</h2>${storageError?'<p role="alert">Firestore configuration unavailable. Private Preview is available; saving and uploads require access. Close and reopen after configuring permissions.</p>':''}<button class="btn" data-fw="close">Close</button><h3>Opening & Closing</h3>${['openingTitle','subtitle','letter','signature','closingTitle','closingMessage'].map(k=>`<label>${k}<textarea data-field="${k}">${esc(cfg[k]||'')}</textarea></label>`).join('')}<h3>Chapters</h3>${cfg.chapters.map((c,i)=>`<div class="fw-row"><input type="checkbox" data-enable="${i}" ${c.enabled?'checked':''}><strong>${esc(FW_CHAPTERS[c.id])}</strong><button data-move="${i}" data-dir="-1">↑</button><button data-move="${i}" data-dir="1">↓</button></div><input data-title="${i}" placeholder="Custom title" value="${esc(c.title||'')}"><textarea data-copy="${i}" placeholder="Custom copy / joke">${esc(c.copy||'')}</textarea>`).join('')}<h3>Breaking the Rules · jokes</h3>${['First Take of the Day','Steal the Day','Crown','Chained Together','TotoDerby','Fight the Boss','Crazy Day'].map(n=>`<label>${n}<input data-joke="${n}" value="${esc(cfg.jokes?.[n]||'')}"></label>`).join('')}<h3>Previously on TotoWrap®…</h3><input type="file" multiple accept="image/*,video/mp4,video/webm" data-upload ${storageError?'disabled':''}>${cfg.media.map((m,i)=>`<div class="fw-row"><span>${esc(m.name)}</span><button data-media-move="${i}" data-dir="-1">↑</button><button data-media-move="${i}" data-dir="1">↓</button><button data-remove="${i}">Remove</button></div><input data-caption="${i}" placeholder="Caption" value="${esc(m.caption||'')}"><label><input type="checkbox" data-audio="${i}" ${m.audio?'checked':''}> Audio</label>`).join('')}<div class="fw-actions"><button class="btn" data-fw="preview">Private Preview</button><button class="btn" data-fw="save" ${storageError?'disabled':''}>Save changes</button></div>`;};
  el.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.field)cfg[d.field]=t.value;if(d.enable!==undefined)cfg.chapters[d.enable].enabled=t.checked;if(d.title!==undefined)cfg.chapters[d.title].title=t.value;if(d.copy!==undefined)cfg.chapters[d.copy].copy=t.value;if(d.caption!==undefined)cfg.media[d.caption].caption=t.value;if(d.audio!==undefined)cfg.media[d.audio].audio=t.checked;if(d.joke){cfg.jokes||={};cfg.jokes[d.joke]=t.value;}});
- el.addEventListener('click',async e=>{const d=e.target.dataset;const move=(a,i,dir)=>{const j=i+dir;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];draw();}};if(d.move!==undefined)move(cfg.chapters,+d.move,+d.dir);if(d.mediaMove!==undefined)move(cfg.media,+d.mediaMove,+d.dir);if(d.remove!==undefined){cfg.media.splice(+d.remove,1);draw();}if(d.fw==='close')el.close();if(d.fw==='preview'){el.close();window.dispatchEvent(new CustomEvent('totowrap-open-final-recap',{detail:{preview:true,config:cfg}}));}if(d.fw==='save'){try{if(LOCAL_TEST_MODE)localStorage.setItem('fw-studio',JSON.stringify(cfg));else await setDoc(ref,cfg);toast('Studio saved','ok');}catch(err){toast('Studio save failed','err');}}});
- el.addEventListener('change',async e=>{if(!e.target.hasAttribute('data-upload'))return;if(LOCAL_TEST_MODE)return toast('Media upload requires Firebase','err');const files=[...e.target.files];e.target.disabled=true;try{for(const file of files){if(file.size>100*1024*1024)throw Error('File too large');const path='final-wrap/'+crypto.randomUUID();await uploadBytes(storageRef(getStorage(fbApp),path),file,{contentType:file.type});cfg.media.push({path,name:file.name,type:file.type,caption:'',audio:false});}draw();}catch(err){toast('Upload failed: check Storage configuration','err');draw();}});
+ el.addEventListener('click',async e=>{const d=e.target.dataset;const move=(a,i,dir)=>{const j=i+dir;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];draw();}};if(d.move!==undefined)move(cfg.chapters,+d.move,+d.dir);if(d.mediaMove!==undefined)move(cfg.media,+d.mediaMove,+d.dir);if(d.remove!==undefined){cfg.media.splice(+d.remove,1);draw();}if(d.fw==='close')el.close();if(d.fw==='preview'){el.close();window.dispatchEvent(new CustomEvent('totowrap-open-final-recap',{detail:{preview:true,config:cfg}}));}if(d.fw==='save'&&!storageError){try{const {_storageError,...saved}=cfg;if(LOCAL_TEST_MODE)localStorage.setItem('fw-studio',JSON.stringify(saved));else await setDoc(ref,saved);toast('Studio saved','ok');}catch(err){toast('Studio save failed','err');}}});
+ el.addEventListener('change',async e=>{if(storageError||!e.target.hasAttribute('data-upload'))return;if(LOCAL_TEST_MODE)return toast('Media upload requires Firebase','err');const files=[...e.target.files];e.target.disabled=true;try{for(const file of files){if(file.size>100*1024*1024)throw Error('File too large');const path='final-wrap/'+crypto.randomUUID();await uploadBytes(storageRef(getStorage(fbApp),path),file,{contentType:file.type});cfg.media.push({path,name:file.name,type:file.type,caption:'',audio:false});}draw();}catch(err){toast('Upload failed: check Storage configuration','err');draw();}});
  el.addEventListener('close',()=>el.remove());draw();el.showModal();
 }
-window.addEventListener('totowrap-load-final-config',async e=>{try{const cfg=LOCAL_TEST_MODE?JSON.parse(localStorage.getItem('fw-studio')||'{}'):(await getDocFromServer(doc(db,'totowrap','finalWrapStudio'))).data()||{};e.detail.resolve(cfg);}catch(err){e.detail.reject(err);}});
-window.addEventListener('totowrap-resolve-final-media',async e=>{try{e.detail.resolve(await getDownloadURL(storageRef(getStorage(fbApp),e.detail.path)));}catch(err){e.detail.reject(err);}});
+window.addEventListener('totowrap-load-final-config',async e=>{try{if(!finalWrapReady()&&!(IS_ADMIN&&currentUser))throw Error('Recap not available');const cfg=LOCAL_TEST_MODE?JSON.parse(localStorage.getItem('fw-studio')||'{}'):(await getDocFromServer(doc(db,'totowrap','finalWrapStudio'))).data()||{};e.detail.resolve(cfg);}catch(err){e.detail.reject(err);}});
+window.addEventListener('totowrap-resolve-final-media',async e=>{try{if(!finalWrapReady()&&!(IS_ADMIN&&currentUser))throw Error('Recap not available');e.detail.resolve(await getDownloadURL(storageRef(getStorage(fbApp),e.detail.path)));}catch(err){e.detail.reject(err);}});
 
 window.addEventListener("totowrap-return-studio",e=>openFinalStudio(e.detail));
