@@ -437,7 +437,7 @@
       const score = Number(entry.score) || 0;
       const wins = Number(entry.wins) || 0;
       const rank = score > 0
-        ? (score === previousScore && wins === previousWins ? previousRank : index + 1)
+        ? (score === previousScore && wins === previousWins ? previousRank : previousRank + 1)
         : '—';
       if (score > 0) {
         previousRank = rank;
@@ -583,13 +583,14 @@
       ${afterTitle}
       ${copy ? `<p class="final-recap-copy">${copy}</p>` : ''}
       ${content}
+      <img class="fw-slide-brand" src="imgs/totoswrap.png" alt="TotoWrap Upgraded">
     </section>`;
   }
 
   function buildScreens(data, cfg={}) {
     const projectDays = data.days.length;
     const projectMainDays = displayedProjectTotalDays(projectDays);
-    const openingTitle = `TOTOWRAPPED`;
+    const openingTitle = `THE FINAL WRAP`;
     const openingCopy = 'Every minute. Every bet. Every shooting day.';
     const projectDayTitle = `<span class="fw-project-number">${projectMainDays}</span><span class="fw-project-label">${word(projectMainDays,'Shooting day','Shooting days')}</span>`;
     const players = data.list.length;
@@ -673,14 +674,14 @@
       screen('Showing up matters','The regulars','',`<div class="final-recap-showcase-grid">
         ${splitShowcaseAward('Most bets placed',data.mostReliable.length ? data.mostReliable.map(item => item.name).join(', ') : '—',data.mostReliable.length ? `${data.mostReliable[0].bets} ${word(data.mostReliable[0].bets,'bet','bets')}` : '—','green')}
         ${splitShowcaseAward('Most forgotten bets',data.mostForgot?.name || '—',data.mostForgot ? `${data.mostForgot.forgot} forgotten ${word(data.mostForgot.forgot,'bet','bets')}` : '—','red')}
-        ${splitShowcaseAward('Longest winning streak',data.longestStreak.length ? data.longestStreak.map(item => item.name).join(', ') : '—',data.longestStreak.length ? `${data.longestStreak[0].longestWinStreak} consecutive ${word(data.longestStreak[0].longestWinStreak,'win','wins')}` : '—','gold')}
+        ${data.longestStreak[0]?.longestWinStreak >= 2 ? splitShowcaseAward('Longest winning streak',data.longestStreak.length ? data.longestStreak.map(item => item.name).join(', ') : '—',data.longestStreak.length ? `${data.longestStreak[0].longestWinStreak} consecutive ${word(data.longestStreak[0].longestWinStreak,'win','wins')}` : '—','gold') : ''}
       </div>`),
       screen('The race for first','Leaderboard lead changes',`${data.leadChanges.length} ${word(data.leadChanges.length,'change','changes')} at the top of the standings.`,leadChangeRows(data.leadChanges),'final-recap-lead-screen'),
       screen('Final standings','The podium','Third place. Second place. And the winner.',podiumHtml),
       screen('','Thank you!',esc(cfg.closingMessage||'').replace(/\n/g,'<br>')+(cfg.closingSignature?'<br><span class="fw-letter-signature">'+esc(cfg.closingSignature)+'</span>':''),`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
     ];
     const near=state.recapNear||[];
-    screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${near.slice(0,5).map((r,i)=>`<div><strong>${i+1}. ${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')||'No eligible players yet'}</div>`));
+    screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${near.length ? `<div class="fw-near-hero"><b>${near[0].nearMisses}</b><strong>${esc(near[0].name)}</strong><small>Near misses</small></div>` : ''}${near.slice(1,5).map((r,i)=>`<div><strong>${i+2}. ${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')||'No eligible players yet'}</div>`));
     const modes=state.recapModes||[];
     screens.splice(11,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><small>${m.count} ${word(m.count,'game','games')}</small>${(m.details||[]).map(([label,value])=>`<div class="fw-mode-stat"><b>${esc(String(value))}</b><small>${esc(label)}</small></div>`).join('')}<small>${esc(m.copy)}</small></article>`).join('')}</div>`):'');
     screens.splice(12,0,cfg.media?.length?screen('Production memories','Previously on TotoWrap®…','The numbers tell one story. The footage tells another.',`<div class="fw-media">${cfg.media.filter(m=>m.url).map(m=>`<figure>${m.type.startsWith('video/')?`<video controls playsinline ${m.audio?'':'muted'} src="${esc(m.url)}"></video>`:`<img src="${esc(m.url)}" alt="${esc(m.caption||m.name)}">`}<figcaption>${esc(m.caption||'')}</figcaption></figure>`).join('')}</div>`):'');
@@ -715,37 +716,14 @@
     button.disabled=true;button.textContent='Preparing…';
     try{
       await document.fonts?.ready;
-      const clone=screen.cloneNode(true);clone.hidden=false;clone.inert=false;clone.querySelectorAll('.fw-pending').forEach(n=>n.classList.remove('fw-pending'));clone.querySelectorAll('button').forEach(n=>n.remove());
-      const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;const ctx=canvas.getContext('2d');const style=getComputedStyle(screen);const paper=style.getPropertyValue('--paper').trim(),ink=style.getPropertyValue('--ink').trim();
-      const blocks=[]; const txt=n=>n?.innerText?.trim()||n?.textContent?.trim()||'';
-      const add=(text,size=34,weight=500,align='center')=>{if(text)blocks.push({type:'text',text,size,weight,align});};
-      const row=(cells)=>blocks.push({type:'row',cells});
-      add(txt(clone.querySelector('.fw-kicker')),28,750,'left');
-      add(txt(clone.querySelector('.final-recap-title')),76,850);
-      for(const n of steps(clone)){
-        if(n.matches('.final-recap-stat')){blocks.push({type:'stat',value:txt(n.querySelector('strong')),label:txt(n.querySelector('span'))});}
-        else if(n.matches('.final-recap-runner-ups,.final-recap-exact-others,.fw-near,.final-recap-thankyou-standings')){const rows=n.matches('.final-recap-thankyou-standings')?n.querySelectorAll('.final-recap-thankyou-row'):n.children;for(const r of rows)row([...r.children].map(c=>txt(c)));}
-        else if(n.matches('.final-recap-lead-grid,.final-recap-no-winner-grid')){for(const r of n.children)row([...r.children].map(c=>txt(c)));}
-        else if(n.matches('.fw-media>figure')){const original=steps(screen)[steps(clone).indexOf(n)];blocks.push({type:'media',media:original?.querySelector('img,video'),text:txt(n.querySelector('figcaption'))});}
-        else if(n.matches('.final-recap-podium-place')){blocks.push({type:'podium',cells:[...n.children].map(c=>txt(c)),place:n.dataset.place});}
-        else if(n.matches('.final-recap-title-player'))add(txt(n),66,850);
-        else if(n.matches('.final-recap-copy'))add(txt(n),34,500);
-        else {const children=[...n.children];if(n.matches('.final-recap-showcase-card') && children.length>2 && children[2].matches('b')){add(txt(children[0]),28,700);add(txt(children[1]),62,850);add(txt(children[2]),58,850);for(const c of children.slice(3))add(txt(c),30,500);}else if(children.length>1){add(txt(children[0]),26,700);add(txt(children[1]),48,800);for(const c of children.slice(2))add(txt(c),30,600);}else add(txt(n),36,650);}
-      }
-      // Preserve the story's hierarchy: headlines, metric blocks and aligned ranking rows.
-      const grouped=[];for(const b of blocks){if(b.type==='stat'){const last=grouped.at(-1);if(last?.type==='stats')last.items.push(b);else grouped.push({type:'stats',items:[b]});}else grouped.push(b);}
-      const font=(size,weight)=>{ctx.font=`${weight} ${size}px "Google Sans Flex", sans-serif`;};
-      const wrap=(text,width)=>{const lines=[];for(const paragraph of String(text).split(/\n/)){let line='';for(const word of paragraph.split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>width&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);}return lines;};
-      const fit=(text,size,weight,width)=>{font(size,weight);return Math.min(size,size*width/Math.max(1,ctx.measureText(text).width));};
-      const draw=(scale,paint)=>{let y=155;const W=920;const text=(t,x,yy,size,weight,align='center',color=ink)=>{font(size,weight);if(paint){ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(t,x,yy);}};
-        const line=()=>{if(paint){ctx.strokeStyle=ink;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(80,y);ctx.lineTo(1000,y);ctx.stroke();ctx.globalAlpha=1;}};
-        for(const b of grouped){if(b.type==='text'){const size=b.size*scale;font(size,b.weight);const lines=wrap(b.text,W);for(const l of lines){text(l,b.align==='left'?80:540,y,fit(l,size,b.weight,W),b.weight,b.align);y+=size*1.18;}y+=22*scale;}
-          else if(b.type==='stats'){const cw=W/b.items.length;for(const [i,it] of b.items.entries()){const x=80+cw*(i+.5);text(it.value,x,y,fit(it.value,60*scale,850,cw-16),850);text(it.label,x,y+70*scale,fit(it.label,25*scale,600,cw-16),600);}y+=115*scale;line();y+=20*scale;}
-          else if(b.type==='row'||b.type==='podium'){const cells=b.cells.filter(Boolean);const h=(b.type==='podium'?150:76)*scale;const widths=cells.length===3?[.13,.49,.38]:cells.map(()=>1/cells.length);let x=80;if(b.type==='podium'&&paint){ctx.fillStyle=({'1':'#f2da91','2':'#c4c9ce','3':'#bd8969'})[b.place]||paper;ctx.fillRect(80,y,W,h-5);}for(let i=0;i<cells.length;i++){const w=W*widths[i],v=cells[i].replace(/\s+/g,' ');const size=fit(v,(i===1?35:28)*scale,i===1?800:600,w-18);text(v,x+9,y+(h-size)/2,size,i===1?800:600,'left',b.type==='podium'?'#202124':ink);x+=w;}y+=h;if(b.type==='row')line();}
-          else if(b.type==='media'){const m=b.media,w=m?.videoWidth||m?.naturalWidth,h=m?.videoHeight||m?.naturalHeight;const mh=260*scale;if(w&&h&&paint){const r=Math.min(W/w,mh/h);ctx.drawImage(m,(1080-w*r)/2,y,w*r,h*r);}y+=mh;if(b.text){text(b.text,540,y,fit(b.text,26*scale,500,W),500);y+=35*scale;}y+=12*scale;}}
-        return y;};
-      let scale=1;canvas.height=Math.max(1920,Math.ceil(draw(scale,false)+250));ctx.fillStyle=paper;ctx.fillRect(0,0,1080,canvas.height);ctx.textBaseline='top';ctx.fillStyle=ink;ctx.font='800 28px "Google Sans Flex", sans-serif';ctx.textAlign='left';ctx.fillText('TOTOWRAPPED',80,54);ctx.textAlign='right';ctx.fillText(`${screenIndex+1} / ${recap.querySelectorAll('.final-recap-screen').length}`,1000,54);draw(scale,true);
-      const logo=new Image();logo.src='imgs/totoswrap.png';await logo.decode();const lw=230,lh=lw*logo.naturalHeight/logo.naturalWidth;ctx.drawImage(logo,(1080-lw)/2,canvas.height-70-lh,lw,lh);
+      if(!window.html2canvas) await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});
+      const width=screen.clientWidth;
+      const canvas=await window.html2canvas(screen,{scale:1080/width,useCORS:true,backgroundColor:getComputedStyle(screen).getPropertyValue('--paper').trim(),onclone:async(doc,copy)=>{
+        copy.querySelectorAll('.fw-pending,.fw-revealed').forEach(n=>{n.classList.remove('fw-pending','fw-revealed');n.inert=false;});
+        copy.querySelectorAll('button').forEach(n=>n.remove());
+        copy.style.setProperty('height','auto','important');copy.style.setProperty('min-height',screen.clientHeight+'px','important');copy.style.setProperty('overflow','visible','important');copy.style.setProperty('width',width+'px','important');copy.style.setProperty('max-height','none','important');copy.scrollTop=0;
+        await doc.fonts?.ready;
+      }});
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     }catch(err){console.error(err);alert('Could not export this slide. Media may require Firebase CORS access.');}finally{button.disabled=false;button.textContent='Share slide ↓';}
   }

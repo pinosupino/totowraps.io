@@ -5893,7 +5893,7 @@ function getStandingsEntries() {
 
   return standingsPlayers.map((entry, i) => {
     if (entry.score !== previousScore || entry.wins !== previousWins) {
-      previousRank = i + 1;
+      previousRank = (previousRank || 0) + 1;
     }
 
     const rank = previousRank;

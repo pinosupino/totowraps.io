@@ -1394,3 +1394,21 @@ html:has(dialog.fw-studio[open]),body:has(dialog.fw-studio[open]){overflow:hidde
 .final-recap .final-recap-screen .final-recap-place-name{font-size:clamp(17px,5.5cqw,28px);margin:0;overflow-wrap:normal;}.final-recap .final-recap-screen [data-place="1"] .final-recap-place-name{font-size:clamp(24px,9cqw,44px);}
 .final-recap .final-recap-screen .final-recap-thankyou-standings,.final-recap .final-recap-screen .final-recap-thankyou-top,.final-recap .final-recap-screen .final-recap-thankyou-rest{width:100%;display:grid;grid-template-columns:minmax(0,1fr);gap:0;max-height:none;overflow:visible;}
 .final-recap .final-recap-screen .final-recap-thankyou-row{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:8px;padding:12px 0!important;align-items:center;}.final-recap .final-recap-screen .final-recap-thankyou-row strong{font-size:clamp(15px,4.5cqw,20px);}.final-recap .final-recap-screen .final-recap-thankyou-row>span{font-size:clamp(11px,3.3cqw,15px);white-space:nowrap;}
+/* Shared editorial composition for screen and export. */
+.final-recap .final-recap-screen .fw-slide-brand{display:block;width:88px;height:auto;object-fit:contain;flex:none;margin:auto auto 0;padding-top:12px;}
+.final-recap .final-recap-opening-screen .final-recap-copy,.final-recap .final-recap-shirt-screen .final-recap-copy{font-family:'Google Sans Flex',sans-serif!important;font-weight:400!important;font-size:clamp(15px,4.2cqw,20px)!important;line-height:1.55!important;letter-spacing:0!important;text-align:left!important;overflow-wrap:break-word!important;margin:12px 0!important;}
+.final-recap .fw-letter-signature{font-family:'Google Sans Flex',sans-serif!important;font-style:italic;font-size:1em;font-weight:500;}
+.final-recap .fw-project-screen .final-recap-stat:last-child{grid-column:1/-1;}
+.final-recap .fw-project-screen .final-recap-stat-grid{margin:12px 0 auto;}
+.final-recap .final-recap-exact-screen .final-recap-number{display:block;font-size:clamp(76px,30cqw,150px);line-height:1;}
+.final-recap .final-recap-exact-screen .final-recap-exact-stage{margin:auto 0;width:100%;}
+.final-recap .final-recap-accuracy-screen .final-recap-title-player{background:var(--ink)!important;color:var(--paper)!important;border-radius:12px;padding:8px 16px;max-width:100%;box-sizing:border-box;}
+.final-recap .fw-near{width:100%;margin:auto 0;}
+.final-recap .fw-near .fw-near-hero{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:180px;border:2px solid currentColor;border-radius:50%;aspect-ratio:1;width:min(75%,230px);margin:12px auto 24px;box-shadow:0 0 0 8px var(--paper),0 0 0 10px var(--ink);}
+.final-recap .fw-near-hero b{font-size:clamp(48px,19cqw,90px);line-height:1;}
+.final-recap .final-recap-lead-grid{width:100%;margin:auto 0;gap:14px;border-left:3px solid var(--ink);padding-left:12px;box-sizing:border-box;}
+.final-recap .final-recap-lead-change{position:relative;padding:12px!important;border-radius:12px!important;border:1px solid currentColor!important;}
+.final-recap .final-recap-lead-change::before{content:'';position:absolute;left:-20px;top:20px;width:10px;height:10px;border-radius:50%;background:var(--ink);}
+.final-recap .final-recap-shirt-screen .final-recap-thankyou-row{padding:10px!important;border:0!important;border-radius:10px;background:color-mix(in srgb,var(--ink) 8%,var(--paper))!important;margin:3px 0;}
+.final-recap .final-recap-shirt-screen .final-recap-thankyou-top .final-recap-thankyou-row{background:var(--ink)!important;color:var(--paper)!important;}
+.final-recap .final-recap-shirt-screen .final-recap-thankyou-top .final-recap-thankyou-row *{color:var(--paper)!important;}
