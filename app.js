@@ -5635,6 +5635,17 @@ function renderFTOStats() {
  -webkit-backdrop-filter:none!important;
 }
 `;
+  style.textContent += `
+/* Coral identity, scoped to the selected First Take view only. */
+.today-native-tabs-layout { --fto-coral:#B83F38; --fto-coral-ink:#fff; --fto-coral-border:#E4B5B2; }
+html.dark-mode .today-native-tabs-layout, body.dark-mode .today-native-tabs-layout,
+[data-theme="dark"] .today-native-tabs-layout { --fto-coral:#FF9690; --fto-coral-ink:#211919; --fto-coral-border:#79504E; }
+.today-native-tabs-layout .today-mode-tabs .today-mode-pill[data-today-mode="fto"].is-active { background:var(--fto-coral)!important; color:var(--fto-coral-ink)!important; border-color:var(--fto-coral)!important; }
+.today-native-tabs-layout > [data-today-panel="fto"] .today-adaptive-header .big-clock,
+.today-native-tabs-layout > [data-today-panel="fto"] .today-adaptive-header .card-lbl,
+.today-native-tabs-layout > [data-today-panel="fto"] [data-fto-countdown] { color:var(--fto-coral)!important; }
+.today-native-tabs-layout > [data-today-panel="fto"] .today-adaptive-header > .card { border-color:var(--fto-coral-border)!important; }
+`;
   document.head.appendChild(style);
 })();
 // Keep the selected TODAY mode when navigating away and back.
