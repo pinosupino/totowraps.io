@@ -1490,3 +1490,17 @@ body .fw-studio :is(summary,.fw-actions .btn,.fw-row button,.fw-warning button){
 .fw-archive-podium{min-height:48px;touch-action:manipulation;}
 @keyframes fwPodiumIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:no-preference){.fw-podium-reveal section{animation:fwPodiumIn .35s ease both}.fw-podium-reveal section[data-rank="2"]{animation-delay:.15s}.fw-podium-reveal section[data-rank="1"]{animation-delay:.3s}}
+
+/* Final 21: shared editorial hierarchy for special-day tiles and exports. */
+.final-recap .fw-mosaic{width:100%;max-width:none;gap:clamp(6px,2cqw,12px);grid-auto-rows:auto;align-content:stretch;}
+.final-recap .fw-mosaic article,.final-recap .fw-export .fw-mosaic article{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:center;padding:calc(clamp(8px,2.5cqw,14px) * var(--mode-density,1));gap:calc(6px * var(--mode-density,1));border-radius:14px;}
+.final-recap .fw-mode-heading{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:3px;min-height:calc(44px * var(--mode-density,1));}
+.final-recap .fw-mosaic .fw-mode-heading strong{font-size:calc(clamp(13px,4.2cqw,21px) * var(--mode-density,1));font-weight:800;line-height:1.12;text-wrap:balance;}
+.final-recap .fw-mosaic small,.final-recap .fw-export .fw-mosaic small{font-size:calc(clamp(10px,2.9cqw,14px) * var(--mode-density,1));font-weight:500;line-height:1.22;overflow-wrap:normal;}
+.final-recap .fw-mode-details{flex:1;align-content:start;gap:4px;}
+.final-recap .fw-mode-stat{border-top:1px solid currentColor;padding-top:calc(5px * var(--mode-density,1));gap:2px;}
+.final-recap .fw-mosaic .fw-mode-stat b,.final-recap .fw-export .fw-mosaic .fw-mode-stat b{font-size:calc(clamp(15px,4.6cqw,23px) * var(--mode-density,1));font-weight:750;line-height:1.12;overflow-wrap:normal;}
+.final-recap .fw-mosaic .fw-mode-stat b.fw-mode-long,.final-recap .fw-export .fw-mosaic .fw-mode-stat b.fw-mode-long{font-size:calc(clamp(11px,3.3cqw,16px) * var(--mode-density,1));font-weight:650;line-height:1.25;}
+.final-recap .fw-mosaic .fw-mode-copy{margin-top:auto;font-weight:450;opacity:.85;padding-top:3px;text-wrap:balance;}
+.final-recap .fw-mode-wide .fw-mode-details,.final-recap .fw-export .fw-mode-wide .fw-mode-details{grid-template-columns:repeat(var(--mode-count),minmax(0,1fr));gap:6px;}
+.final-recap .fw-mode-wide .fw-mode-stat{border-top:1px solid currentColor;}
