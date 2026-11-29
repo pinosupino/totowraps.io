@@ -691,14 +691,22 @@
     try{
       await document.fonts?.ready;
       if(!window.html2canvas) await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});
-      const width=screen.clientWidth; const height=Math.round(width*16/9);
-      const canvas=await window.html2canvas(screen,{scale:1080/width,useCORS:true,backgroundColor:getComputedStyle(screen).getPropertyValue('--paper').trim(),onclone:async(doc,copy)=>{
+      const width=screen.clientWidth, height=width*16/9;
+      const brand=new Image();brand.src=new URL('imgs/totoswrap.png',document.baseURI).href;await brand.decode();
+      const paper=getComputedStyle(screen).getPropertyValue('--paper').trim();
+      const canvas=await window.html2canvas(screen,{scale:1080/width,useCORS:true,backgroundColor:paper,onclone:async(doc,copy)=>{
         copy.querySelectorAll('.fw-pending,.fw-revealed').forEach(n=>{n.classList.remove('fw-pending','fw-revealed');n.inert=false;});
-        copy.querySelectorAll('button').forEach(n=>n.remove());
-        copy.style.setProperty('height','auto','important');copy.style.setProperty('min-height',height+'px','important');copy.style.setProperty('overflow','visible','important');copy.style.setProperty('width',width+'px','important');copy.style.setProperty('max-height','none','important');if(copy.classList.contains('fw-high-density')){copy.style.setProperty('height',height+'px','important');copy.style.setProperty('overflow','hidden','important');}copy.scrollTop=0;
+        copy.querySelectorAll('button,.fw-slide-brand').forEach(n=>n.remove());
+        copy.classList.add('fw-export');
+        for(const [key,value] of Object.entries({height:'auto','min-height':(height-width*.14)+'px',width:width+'px','max-height':'none',overflow:'visible','border-radius':'0'}))copy.style.setProperty(key,value,'important');
+        copy.scrollTop=0;
         await doc.fonts?.ready;
+        await Promise.all([...copy.querySelectorAll('img')].map(img=>img.decode().catch(()=>{})));
       }});
-      const output=document.createElement('canvas');output.width=1080;output.height=1920;const ctx=output.getContext('2d');ctx.fillStyle=getComputedStyle(screen).getPropertyValue('--paper').trim();ctx.fillRect(0,0,1080,1920);const ratio=Math.min(1080/canvas.width,1920/canvas.height);ctx.drawImage(canvas,(1080-canvas.width*ratio)/2,(1920-canvas.height*ratio)/2,canvas.width*ratio,canvas.height*ratio);const blob=await new Promise(resolve=>output.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      const output=document.createElement('canvas');output.width=1080;output.height=1920;const ctx=output.getContext('2d');ctx.fillStyle=paper;ctx.fillRect(0,0,1080,1920);
+      const footer=152, ratio=Math.min(1080/canvas.width,(1920-footer)/canvas.height);ctx.drawImage(canvas,(1080-canvas.width*ratio)/2,(1920-footer-canvas.height*ratio)/2,canvas.width*ratio,canvas.height*ratio);
+      const bw=Math.min(180,100*brand.naturalWidth/brand.naturalHeight),bh=bw*brand.naturalHeight/brand.naturalWidth;ctx.drawImage(brand,(1080-bw)/2,1920-footer+(footer-bh)/2,bw,bh);
+      const blob=await new Promise(resolve=>output.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     }catch(err){console.error(err);alert('Could not export this slide. Media may require Firebase CORS access.');}finally{button.disabled=false;button.textContent='Share slide ↓';}
   }
   function currentScreen() {

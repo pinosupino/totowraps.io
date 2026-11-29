@@ -1439,3 +1439,12 @@ html:has(dialog.fw-studio[open]),body:has(dialog.fw-studio[open]){overflow:hidde
 /* Studio entry contrast and shared near-miss leaders */
 body #final-wrap-studio.btn{background:#ebd28a!important;color:#302719!important;border-color:#ebd28a!important;}
 .final-recap .fw-near .fw-near-hero strong{text-align:center;max-width:90%;font-size:clamp(14px,4cqw,22px);line-height:1.2;}
+/* Export: natural content flow, no animation frames or compressed grid tracks. */
+.final-recap .final-recap-screen.fw-export,.final-recap .final-recap-screen.fw-export *{animation:none!important;transition:none!important;opacity:1!important;visibility:visible!important;translate:none!important}
+.final-recap .final-recap-screen.fw-export.fw-high-density{display:flex;flex-direction:column;align-items:stretch;gap:2cqw;justify-content:flex-start}
+.final-recap .fw-export.fw-high-density .fw-compact-board{display:flex;flex-direction:column;flex:none;gap:2cqw;justify-content:flex-start}
+.final-recap .fw-export .fw-standing-column{grid-template-rows:none;grid-auto-rows:minmax(0,auto);align-content:start}
+.final-recap .fw-export .fw-standing-line{min-height:3.5cqw;padding:.45cqw 0;box-sizing:border-box}
+.final-recap .fw-export .fw-standing-line strong{white-space:normal;overflow-wrap:normal!important}
+.final-recap .fw-export .fw-mosaic{flex:none!important;grid-auto-rows:auto;align-content:start;overflow:visible}
+.final-recap .fw-export .fw-mosaic article{min-height:0;align-content:start}
