@@ -646,7 +646,7 @@
         </div>`
       : '<div class="final-recap-empty">Nobody landed an exact bet.</div>';
     const screens = [
-      screen('TotoSWrap final recap',openingTitle,(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><br>"+esc(cfg.signature):""),'','final-recap-opening-screen'),
+      screen('TOTOWRAPPED',openingTitle,(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><br>"+esc(cfg.signature):""),'','final-recap-opening-screen'),
       screen('The project in numbers',projectDayTitle,'',`<div class="final-recap-stat-grid">${stat(players,word(players,'Player','Players'))}${stat(data.totalBets,word(data.totalBets,'Bet placed','Bets placed'))}${stat(data.totalForgot,word(data.totalForgot,'Forgotten bet','Forgotten bets'))}</div>`),
       screen('Perfect timing',`<span class="final-recap-number">${data.exactDays}</span> exact ${word(data.exactDays,'bet','bets')}`,'',exactCards,'final-recap-exact-screen'),
       screen('Nobody won',`<span class="final-recap-number">${data.noWinnerEntries.length}</span> no-winner ${word(data.noWinnerEntries.length,'day','days')}`,'Expected wrap compared with the official wrap.',noWinnerRows(data.noWinnerEntries)),
@@ -687,7 +687,7 @@
   }
 
   let revealStep=0;
-  const revealSelector='.final-recap-title-player,.final-recap-copy,.final-recap-stat,.final-recap-exact-winner,.final-recap-exact-others>div,.final-recap-empty,.final-recap-no-winner-day,.final-recap-lead-change,.final-recap-showcase-card,.final-recap-specific-stat,.final-recap-podium-place,.final-recap-runner-up,.fw-near>div,.fw-mosaic>article,.fw-media>figure,.final-recap-thankyou-standings';
+  const revealSelector='.final-recap-title-player,.final-recap-copy,.final-recap-stat,.final-recap-exact-winner,.final-recap-exact-others,.final-recap-empty,.final-recap-no-winner-grid,.final-recap-lead-grid,.final-recap-showcase-card,.final-recap-specific-stat,.final-recap-podium-place,.final-recap-runner-ups,.fw-near,.fw-mosaic>article,.fw-media>figure,.final-recap-thankyou-standings';
   function steps(screen){
     const nodes=[...screen.querySelectorAll(revealSelector)].filter(n=>!n.parentElement.closest(revealSelector));
     const podium=nodes.filter(n=>n.matches('.final-recap-podium-place'));
@@ -716,13 +716,34 @@
       await document.fonts?.ready;
       const clone=screen.cloneNode(true);clone.hidden=false;clone.inert=false;clone.querySelectorAll('.fw-pending').forEach(n=>n.classList.remove('fw-pending'));clone.querySelectorAll('button').forEach(n=>n.remove());
       const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;const ctx=canvas.getContext('2d');const style=getComputedStyle(screen);const paper=style.getPropertyValue('--paper').trim(),ink=style.getPropertyValue('--ink').trim();
-      const items=[];const add=(text,size=34,weight=500)=>{if(text?.trim())items.push({text:text.trim(),size,weight});};
-      add('TOTOWRAP® · THE FINAL WRAP',24,800);add(clone.querySelector('.fw-kicker')?.textContent,28,700);add(clone.querySelector('.final-recap-title')?.textContent,76,850);
-      const nodes=steps(clone);for(const n of nodes){if(n.matches('.fw-media>figure')){const original=steps(screen)[nodes.indexOf(n)];const media=original?.querySelector('img,video');items.push({media,text:n.textContent.trim(),size:26,weight:500});}else if(n.matches('.final-recap-thankyou-standings')){n.querySelectorAll('.final-recap-thankyou-row').forEach(r=>add([...r.children].map(c=>c.textContent.trim()).join(' · '),30,600));}else{add([...n.childNodes].map(c=>c.textContent.trim()).filter(Boolean).join(' · '),n.matches('.final-recap-title-player')?58:36,650);}}
-      const wrap=(text,width)=>{const lines=[];let line='';for(const word of text.split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>width&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);return lines;};
-      let scale=1,layout,total;do{layout=items.map(it=>{const size=Math.max(12,it.size*scale);ctx.font=`${it.weight} ${size}px Google Sans Flex, sans-serif`;const lines=wrap(it.text||'',920);return {...it,size,lines,height:lines.length*size*1.2+18*scale+(it.media?260*scale:0)};});total=layout.reduce((a,b)=>a+b.height,0);if(total>1690)scale*=.91;}while(total>1690&&scale>.12);
-      canvas.height=Math.max(1920,Math.ceil(total+210));ctx.fillStyle=paper;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='top';let y=Math.max(90,(canvas.height-total)/2);for(const it of layout){ctx.font=`${it.weight} ${it.size}px Google Sans Flex, sans-serif`;if(it.media){try{const m=it.media,w=m.videoWidth||m.naturalWidth,h=m.videoHeight||m.naturalHeight;if(w&&h){const ratio=Math.min(920/w,240*scale/h);ctx.drawImage(m,(1080-w*ratio)/2,y,w*ratio,h*ratio);}}catch{}y+=260*scale;}for(const line of it.lines){ctx.fillText(line,540,y,920);y+=it.size*1.2;}y+=18*scale;}
-      ctx.font='600 25px Google Sans Flex, sans-serif';ctx.fillText(`${screenIndex+1} / ${recap.querySelectorAll('.final-recap-screen').length}`,540,canvas.height-55);
+      const blocks=[]; const txt=n=>n?.innerText?.trim()||n?.textContent?.trim()||'';
+      const add=(text,size=34,weight=500,align='center')=>{if(text)blocks.push({type:'text',text,size,weight,align});};
+      const row=(cells)=>blocks.push({type:'row',cells});
+      add(txt(clone.querySelector('.fw-kicker')),28,750,'left');
+      add(txt(clone.querySelector('.final-recap-title')),82,850);
+      for(const n of steps(clone)){
+        if(n.matches('.final-recap-stat')){blocks.push({type:'stat',value:txt(n.querySelector('strong')),label:txt(n.querySelector('span'))});}
+        else if(n.matches('.final-recap-runner-ups,.final-recap-exact-others,.fw-near,.final-recap-thankyou-standings')){const rows=n.matches('.final-recap-thankyou-standings')?n.querySelectorAll('.final-recap-thankyou-row'):n.children;for(const r of rows)row([...r.children].map(c=>txt(c)));}
+        else if(n.matches('.final-recap-lead-grid,.final-recap-no-winner-grid')){for(const r of n.children)row([...r.children].map(c=>txt(c)));}
+        else if(n.matches('.fw-media>figure')){const original=steps(screen)[steps(clone).indexOf(n)];blocks.push({type:'media',media:original?.querySelector('img,video'),text:txt(n.querySelector('figcaption'))});}
+        else if(n.matches('.final-recap-podium-place')){blocks.push({type:'podium',cells:[...n.children].map(c=>txt(c)),place:n.dataset.place});}
+        else if(n.matches('.final-recap-title-player'))add(txt(n),66,850);
+        else if(n.matches('.final-recap-copy'))add(txt(n),34,500);
+        else {const children=[...n.children];if(children.length>1){add(txt(children[0]),26,700);add(txt(children[1]),48,800);for(const c of children.slice(2))add(txt(c),30,600);}else add(txt(n),36,650);}
+      }
+      // Preserve the story's hierarchy: headlines, metric blocks and aligned ranking rows.
+      const grouped=[];for(const b of blocks){if(b.type==='stat'){const last=grouped.at(-1);if(last?.type==='stats')last.items.push(b);else grouped.push({type:'stats',items:[b]});}else grouped.push(b);}
+      const font=(size,weight)=>{ctx.font=`${weight} ${size}px "Google Sans Flex", sans-serif`;};
+      const wrap=(text,width)=>{const lines=[];for(const paragraph of String(text).split(/\n/)){let line='';for(const word of paragraph.split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>width&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);}return lines;};
+      const fit=(text,size,weight,width)=>{font(size,weight);return Math.min(size,size*width/Math.max(1,ctx.measureText(text).width));};
+      const draw=(scale,paint)=>{let y=120;const W=920;const text=(t,x,yy,size,weight,align='center',color=ink)=>{font(size,weight);if(paint){ctx.fillStyle=color;ctx.textAlign=align;ctx.fillText(t,x,yy);}};
+        const line=()=>{if(paint){ctx.strokeStyle=ink;ctx.globalAlpha=.35;ctx.beginPath();ctx.moveTo(80,y);ctx.lineTo(1000,y);ctx.stroke();ctx.globalAlpha=1;}};
+        for(const b of grouped){if(b.type==='text'){const size=b.size*scale;font(size,b.weight);const lines=wrap(b.text,W);for(const l of lines){text(l,b.align==='left'?80:540,y,fit(l,size,b.weight,W),b.weight,b.align);y+=size*1.18;}y+=22*scale;}
+          else if(b.type==='stats'){const cw=W/b.items.length;for(const [i,it] of b.items.entries()){const x=80+cw*(i+.5);text(it.value,x,y,fit(it.value,60*scale,850,cw-16),850);text(it.label,x,y+70*scale,fit(it.label,25*scale,600,cw-16),600);}y+=115*scale;line();y+=20*scale;}
+          else if(b.type==='row'||b.type==='podium'){const cells=b.cells.filter(Boolean);const h=(b.type==='podium'?100:62)*scale;const widths=cells.length===3?[.13,.49,.38]:cells.map(()=>1/cells.length);let x=80;if(b.type==='podium'&&paint){ctx.fillStyle=({'1':'#f2da91','2':'#c4c9ce','3':'#bd8969'})[b.place]||paper;ctx.fillRect(80,y,W,h-5);}for(let i=0;i<cells.length;i++){const w=W*widths[i],v=cells[i].replace(/\s+/g,' ');const size=fit(v,(i===1?35:28)*scale,i===1?800:600,w-18);text(v,x+9,y+(h-size)/2,size,i===1?800:600,'left',b.type==='podium'?'#202124':ink);x+=w;}y+=h;if(b.type==='row')line();}
+          else if(b.type==='media'){const m=b.media,w=m?.videoWidth||m?.naturalWidth,h=m?.videoHeight||m?.naturalHeight;const mh=260*scale;if(w&&h&&paint){const r=Math.min(W/w,mh/h);ctx.drawImage(m,(1080-w*r)/2,y,w*r,h*r);}y+=mh;if(b.text){text(b.text,540,y,fit(b.text,26*scale,500,W),500);y+=35*scale;}y+=12*scale;}}
+        return y;};
+      let scale=1;while(draw(scale,false)>1770&&scale>.2)scale*=.94;canvas.height=Math.max(1920,Math.ceil(draw(scale,false)+150));ctx.fillStyle=paper;ctx.fillRect(0,0,1080,canvas.height);ctx.textBaseline='top';ctx.fillStyle=ink;ctx.font='800 28px "Google Sans Flex", sans-serif';ctx.textAlign='left';ctx.fillText('TOTOWRAPPED',80,54);ctx.textAlign='right';ctx.fillText(`${screenIndex+1} / ${recap.querySelectorAll('.final-recap-screen').length}`,1000,54);draw(scale,true);
       const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     }catch(err){console.error(err);alert('Could not export this slide. Media may require Firebase CORS access.');}finally{button.disabled=false;button.textContent='Share slide ↓';}
   }
