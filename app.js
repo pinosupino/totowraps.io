@@ -3071,6 +3071,7 @@ function tickClock() {
   // Update all clocks on the page
   document.querySelectorAll('.js-clock').forEach(el => el.textContent = t);
   updateBetCloseCountdown();
+  tickFTOLive();
   
   const countdownEl = document.getElementById('next-out-countdown');
   if (!countdownEl || !S.today || !S.today.guesses || S.today.wrapTime) {
@@ -3802,7 +3803,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
           <div class="row${derbyBetClass(t,g.name)}">
             <div class="row-name" data-today-accuracy-player="${esc(g.name)}">
 	              <span>${derbyDot(t,g.name)}${esc(g.name)}</span>
-              ${g.time ? st.pill : ''}
+              ${g.time && !fto ? st.pill : ''}
             </div>
             ${g.time ? `
 	              <div class="row-time${isCrownDay(t) && nameKey(g.name) === nameKey(t.crownDay.holder) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
@@ -4193,22 +4194,24 @@ async function downloadStandingsExport() {
   }
 }
 
-function renderActiveTodayRows(t, sg, out, slices) {
-  const cur = gameNowSec(t);
+function renderActiveTodayRows(t, sg, out, slices, fto=false) {
+  const cur = fto ? (t.wrapTime ? toSec(t.wrapTime) : nowSec()) : gameNowSec(t);
   const activeSlice = slices.find(slice => cur >= slice.start && cur <= slice.end);
   const activeNames = new Set(activeSlice?.names || []);
   const rows = sg.map(g => {
     const st = getPreviousStreak(g.name);
     const isOut = out.has(g.name);
     const playerIdx = t.guesses.indexOf(g);
-    const playerId = playerDomId(playerIdx);
-    const prob = g.time ? getWinProbability(g.name, t.guesses, t) : null;
+    const playerId = (fto ? "fto-" : "") + playerDomId(playerIdx);
+    const total = fto ? slices.reduce((n,x)=>n+x.end-x.start+1,0) : 0;
+    const own = fto ? slices.find(x=>x.names.includes(g.name)) : null;
+    const prob = g.time ? (fto ? {text: (total && own ? (own.end-own.start+1)*100/total : 0).toFixed(1)+"%"} : getWinProbability(g.name, t.guesses, t)) : null;
     const slice = g.time ? slices.find(s => s.names.includes(g.name)) : null;
     const boundaryInfo = slice ? boundaryRangeWithDuration(slice) : '';
 
     return `
     <div class="row today-live-bet-row${derbyBetClass(t,g.name)}${boundaryInfo ? ' row-with-boundary' : ''}${isOut ? ' territory-ended' : ''}">
-      <div class="row-name row-name-stack${activeNames.has(g.name) ? ' territory-active' : ''}" data-today-accuracy-player="${esc(g.name)}">
+      <div class="row-name row-name-stack${activeNames.has(g.name) ? ' territory-active' : ''}" ${fto ? "" : `data-today-accuracy-player="${esc(g.name)}"`}>
         <div class="row-name-main">
           <span id="name-span-${playerId}"><span class="today-live-name-text">${derbyDot(t,g.name)}${esc(g.name)}</span><span class="today-live-name-emoji"></span></span>
           ${g.time ? st.pill : ''}
@@ -4222,16 +4225,17 @@ function renderActiveTodayRows(t, sg, out, slices) {
 
 	        <div class="row-time${isCrownDay(t) && nameKey(g.name) === nameKey(t.crownDay.holder) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
 
-	        ${!isOut && IS_ADMIN && S.today && !S.today.wrapTime
+	        ${!fto && !isOut && IS_ADMIN && S.today && !S.today.wrapTime
           ? `<button class="badge b-in current-bet-edit-action" id="st-${playerId}" type="button" data-current-bet-player="${esc(g.name)}" aria-label="Edit ${esc(g.name)} bet">IN</button>`
-          : `<div class="badge ${isOut ? 'b-out' : 'b-in'}" id="st-${playerId}">${isOut ? 'OUT' : 'IN'}</div>`}
-      ` : IS_ADMIN && S.today && !S.today.wrapTime
+          : `<div class="badge ${fto && t.wrapTime ? (activeNames.has(g.name)?'b-win':'b-out') : isOut ? 'b-out' : 'b-in'}" id="st-${playerId}">${fto && t.wrapTime ? (activeNames.has(g.name)?'+1 PT':'OUT') : isOut ? 'OUT' : 'IN'}</div>`}
+      ` : !fto && IS_ADMIN && S.today && !S.today.wrapTime
         ? `<button class="badge b-missing missing-bet-action" type="button" data-current-bet-player="${esc(g.name)}">${CUSTOM_UI_TEXT.forgotBet}</button>`
         : `<div class="badge b-missing">${CUSTOM_UI_TEXT.forgotBet}</div>`}
       ${boundaryInfo ? `<div class="row-boundary today-bet-boundary">${boundaryInfo}</div>` : ''}
       ${g.time ? bossTodayTag(g.name,t) : ''}
     </div>`;
   }).join('');
+  if (fto) return rows;
   if (chainedPairs(t).length) return renderChainedTodayRows(t) + renderAddableCurrentPlayerRows(t);
   return rows + renderAddableCurrentPlayerRows(t);
 }
@@ -5345,6 +5349,7 @@ function ftoStore() {
 function ftoDate(day=S.today) { return displayToISO(day?.date) || localDateISO(); }
 function ftoGame(date=ftoDate()) { return ftoStore()[date] || null; }
 function ftoTerritories(game) {
+  if (game?.territoryMode === "current") return boundaries((game.bets||[]).map(b=>({...b,time:ftoBetTime(b.time).slice(0,5)})), {date:"2026-11-29"});
   const bets=[...(game?.bets||[])].filter(b=>isValidHMS(b.time)).sort((a,b)=>toSec(ftoBetTime(a.time))-toSec(ftoBetTime(b.time)));
   const groups=[];
   for(const bet of bets) {
@@ -5444,19 +5449,44 @@ function renderFTOSettings(date=ftoDate()) {
     </div>
 `:''}`;
 }
+function ftoLiveModel(g,date) {
+  const guesses=(g.bets||[]).map(b=>({name:b.name,time:ftoBetTime(b.time).slice(0,5)}));
+  const keys=new Set(guesses.map(b=>nameKey(b.name)));
+  for(const p of S.playerRoster||[]) if(p.active!==false && p.name && !keys.has(nameKey(p.name))) guesses.push({name:p.name,time:null});
+  return {date,guesses,wrapTime:g.result||null};
+}
+function ftoLiveRows(g,date) {
+  const t=ftoLiveModel(g,date), cur=g.result?toSec(g.result):nowSec();
+  const slices=ftoTerritories(g).map(x=>({...x,startStr:secToClock(x.start),endStr:secToClock(x.end)}));
+  const out=new Set(slices.filter(x=>cur>x.end).flatMap(x=>x.names));
+  return renderActiveTodayRows(t,sortedGuesses(t.guesses,t),out,slices,true);
+}
 function renderFTOCard(date=ftoDate(), admin=false) {
-  const g=ftoGame(date), closed=ftoClosed(g,date);
-  const isAdmin=admin && IS_ADMIN && !!currentUser;
-  const status=g?.result?'COMPLETE':closed?'CLOSED':g?'OPEN':'NOT ACTIVE';
-  const rows=g?.bets?.length?`<div class="fto-bets">${ftoRows(g)}</div>`:'<p class="mono dim">No predictions yet</p>';
-  return `<div class="card fto-card">
-    <div class="fto-heading"><div class="card-lbl">FIRST TAKE OF THE DAY</div><span class="fto-status">${status}</span></div>
-    ${g?`<p class="mono dim">Betting closes at ${esc(ftoFormatTime(g.closeAt||'--:--'))} · ${g.bets?.length||0} predictions</p>`:'<p class="mono dim">Morning prediction game</p>'}
-
-    ${g?`<div class="fto-clock-wrap"><button type="button" class="big-clock fto-time-pill ${!g.result?'js-clock':''} ${isAdmin&&!g.result?'admin-clock-trigger':''}" ${isAdmin&&!g.result?'data-fto-action="pill" data-fto-date="'+esc(date)+'"':''} title="${isAdmin&&!g.result?'Tap to set first take':''}">${esc(g.result?ftoFormatTime(g.result):nowHMS())}</button></div>`:''}
-    ${g&&!g.result&&!g.bets?.length?`<p class="mono dim center" data-fto-countdown="${esc(date)}">--</p>`:''}${g?rows:''}
-
-  </div>`;
+  const g=ftoGame(date), isAdmin=admin && IS_ADMIN && !!currentUser;
+  if(!g) return '';
+  const live=!g.result, hasBets=!!g.bets?.length;
+  const clock= isAdmin&&live ? `<button class="big-clock js-clock admin-clock-trigger" type="button" data-fto-action="pill" data-fto-date="${esc(date)}">${esc(nowHMS())}</button>` : `<div class="big-clock${live?' js-clock':''}">${esc(g.result||nowHMS())}</div>`;
+  return `<div class="today-adaptive-header"><div class="card">
+    ${isAdmin?'<div class="card-lbl">FIRST TAKE OF THE DAY</div>':''}
+    <div style="display:flex;align-items:center;justify-content:center">${clock}</div>
+    <div class="big-clock-lbl">${isAdmin?esc(displayDate(date))+' · ':''}${live?'Live Time'+(isAdmin?' · Tap to First Take':''):'First Take of the Day'}</div>
+    ${live&&hasBets?'<div class="countdown-txt" data-fto-elimination></div>':''}
+    ${live&&!hasBets?`<p class="mono dim center" data-fto-countdown="${esc(date)}">--</p>`:''}
+    </div></div>
+    <div class="card today-scroll-card"><div class="today-scroll-list" data-fto-live-rows>${hasBets?ftoLiveRows(g,date):'<p class="mono dim center">Waiting for admin to submit today’s guesses…</p>'}</div></div>`;
+}
+function tickFTOLive() {
+  const g=ftoGame(ftoDate());
+  if(!g || g.result || !g.bets?.length) return;
+  const cur=nowSec(), slices=ftoTerritories(g), next=slices.find(x=>x.end>=cur);
+  const el=document.querySelector('[data-fto-elimination]');
+  if(el && slices.length) {
+    const names=(x,cls)=>formatNames(x.names.map(n=>`<span class="${cls}">${esc(n)}</span>`));
+    el.innerHTML=cur<slices[0].start?CUSTOM_UI_TEXT.beforeFirstTerritory(secToHMS(slices[0].start-cur)):!next?CUSTOM_UI_TEXT.afterLastTerritory:next===slices[slices.length-1]?CUSTOM_UI_TEXT.finalTerritory(names(next,'countdown-name'),secToHMS(next.end+1-cur)):CUSTOM_UI_TEXT.nextElimination(names(next,'countdown-elimination-name'),secToHMS(next.end+1-cur));
+  }
+  const rows=document.querySelector('[data-fto-live-rows]');
+  const phase=slices.map(x=>cur>x.end?'out':cur>=x.start?'active':'in').join('|');
+  if(rows && rows.dataset.phase!==phase){rows.innerHTML=ftoLiveRows(g,ftoDate());rows.dataset.phase=phase;}
 }
 function renderFTOStats() {
   const games=Object.values(ftoStore()).filter(g=>g?.result && isValidHMS(g.result));
@@ -5616,14 +5646,8 @@ function mountFTOSections() {
     const admin=IS_ADMIN && !!currentUser;
     if(!game) return;
     const host=document.createElement('div');
-    host.className='fto-section-host';
+    host.className='today-fixed-view';
     host.innerHTML=renderFTOCard(ftoDate(),IS_ADMIN);
-    // Keep the FTO clock at the top of its panel, outside the old dark card.
-    // Moving the existing button preserves its delegated admin click action.
-    if(game){
-      const clock=host.querySelector('.fto-clock-wrap');
-      if(clock) host.prepend(clock);
-    }
 
     if(game) {
       const layout=document.createElement('div');
@@ -5643,6 +5667,7 @@ function mountFTOSections() {
       sec.appendChild(host);
       sec.classList.add('today-native-tabs-layout');
       setTodayGameMode(sec,_todayGameMode);
+      tickFTOLive();
     } else {
       // Inactive FTO is visible only to admins, without changing the original WRAP layout.
       sec.appendChild(host);
@@ -5758,7 +5783,7 @@ document.addEventListener('click',async event=>{
     document.getElementById('fto-confirm-preview')?.addEventListener('click',async()=>{
       const latest=ftoGame(date);
       if(!IS_ADMIN||!currentUser||date!==ftoDate()||!latest||latest.result) return;
-      ftoStore()[date]={...latest,bets:parsed};
+      ftoStore()[date]={...latest,bets:parsed,territoryMode:"current"};
       closeAdminDialog();
       if(await saveS()) render();
     });
