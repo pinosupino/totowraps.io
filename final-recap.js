@@ -469,23 +469,9 @@
     const topGroups = groupedFinalLeaderboard(data).filter(group => Number(group.rank) <= 3);
     const rest = ranked.filter(entry => !(entry.score > 0 && Number(entry.rank) <= 3));
 
-    const topRows = topGroups.map(group => `<div class="final-recap-thankyou-row">
-      <span class="final-recap-thankyou-rank">${esc(group.rank)}</span>
-      <strong class="final-recap-thankyou-names">${group.players.map(player => `<span>${esc(player.name)}</span>`).join('')}</strong>
-      <span>${group.score} ${word(group.score,'pt','pts')} · ${group.wins} ${word(group.wins,'win','wins')}</span>
-    </div>`).join('');
-
-    const rows = entries => entries.map(entry => `<div class="final-recap-thankyou-row">
-      <span class="final-recap-thankyou-rank">${esc(entry.rank)}</span>
-      <strong>${esc(entry.name)}</strong>
-      <span>${entry.score} ${word(entry.score,'pt','pts')} · ${entry.wins} ${word(entry.wins,'win','wins')}</span>
-    </div>`).join('');
-
-    return `<div class="final-recap-thankyou-standings">
-      <div class="final-recap-thankyou-top">${topRows}</div>
-      <div class="final-recap-thankyou-rest">${rows(rest)}</div>
-  
-    </div>`;
+    const topRows = topGroups.map(group => `<div class="fw-standing-medal" data-rank="${group.rank}"><b>${group.rank}</b><strong>${group.players.map(player => esc(player.name)).join(' · ')}</strong><small>${group.score} pts · ${group.wins} W</small></div>`).join('');
+    const rows = rest.map(entry => `<div class="fw-standing-line"><span>${esc(entry.rank)}</span><strong>${esc(entry.name)}</strong><b>${entry.score}</b><span>${entry.wins}</span></div>`).join('');
+    return `<div class="final-recap-thankyou-standings fw-compact-board"><div class="fw-standing-medals">${topRows}</div><div class="fw-standing-legend">PTS = points · W = total wins</div><div class="fw-standing-list" style="--board-rows:${Math.max(1,Math.ceil(rest.length/2))}">${rows}</div></div>`;
   }
 
   function finalStandingsImageFrame(data) {
@@ -634,16 +620,12 @@
       else groups.push({ exact:item.exact, names:[item.name] });
       return groups;
     }, []);
-    const exactCards = exactGroups.length
-      ? `<div class="final-recap-exact-stage">
-          <div class="final-recap-exact-winner"><span>Most exact bets</span><strong>${nameList(exactGroups[0].names)}</strong><b>${exactGroups[0].exact} exact ${word(exactGroups[0].exact,'day','days')}</b></div>
-          ${exactGroups.length > 1 ? `<div class="final-recap-exact-others">${exactGroups.slice(1).flatMap(item => item.names.map(name => ({ name, exact:item.exact }))).map(item => `<div><strong>${esc(item.name)}</strong><span>${item.exact} exact ${word(item.exact,'day','days')}</span></div>`).join('')}</div>` : ''}
-        </div>`
-      : '<div class="final-recap-empty">Nobody landed an exact bet.</div>';
+    const exactTotal = data.exactPlayers.reduce((sum,p)=>sum+p.exact,0);
+    const exactCards = `<div class="final-recap-exact-stage fw-precision"><div class="fw-precision-target"><b>${exactTotal}</b><span>${word(exactTotal,'Exact WRAP prediction','Exact WRAP predictions')}</span></div><div class="fw-precision-meta"><b>${data.exactDays}</b> shooting ${word(data.exactDays,'day','days')} · <b>${data.exactPlayers.length}</b> ${word(data.exactPlayers.length,'player','players')}</div>${exactGroups.length ? `<div class="final-recap-exact-winner"><span>PRECISION ${word(exactGroups[0].names.length,'MASTER','MASTERS')}</span><strong>${nameList(exactGroups[0].names)}</strong><b>${exactGroups[0].exact} exact ${word(exactGroups[0].exact,'prediction','predictions')} each</b></div>${exactGroups.length>1?`<div class="final-recap-exact-others">${exactGroups.slice(1).map(g=>`<div><strong>${nameList(g.names)}</strong><span>${g.exact} exact ${word(g.exact,'prediction','predictions')} each</span></div>`).join('')}</div>`:''}`:'<div class="final-recap-empty">Nobody landed an exact WRAP prediction.</div>'}</div>`;
     const screens = [
       screen('TOTOWRAPPED',openingTitle,(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><span class=\"fw-letter-signature\">"+esc(cfg.signature)+"</span>":""),'','final-recap-opening-screen'),
       screen('The project in numbers',projectDayTitle,'',`<div class="final-recap-stat-grid">${stat(players,word(players,'Player','Players'))}${stat(data.totalBets,word(data.totalBets,'Bet placed','Bets placed'))}${stat(data.totalForgot,word(data.totalForgot,'Forgotten bet','Forgotten bets'))}</div>`,'fw-project-screen'),
-      screen('Perfect timing',`<span class="final-recap-number">${data.exactDays}</span> exact ${word(data.exactDays,'bet','bets')}`,'',exactCards,'final-recap-exact-screen'),
+      screen('TOTOWRAPPED','Perfect timing.','',exactCards,'final-recap-exact-screen'),
       screen('Nobody won',`<span class="final-recap-number">${data.noWinnerEntries.length}</span> no-winner ${word(data.noWinnerEntries.length,'day','days')}`,'Expected wrap compared with the official wrap.',noWinnerRows(data.noWinnerEntries)),
       screen('Accuracy award',accuracyTitle('Most accurate'),accuracyCopy,`<div class="final-recap-stat-grid">${stat(compactTime(data.mostAccurate?.avgGap),'Average distance')}${stat(data.mostAccurate?.bets || 0,word(data.mostAccurate?.bets || 0,'Bet measured','Bets measured'))}${stat(data.mostAccurate?.wins || 0,word(data.mostAccurate?.wins || 0,'Win','Wins'))}</div>${runnerUpRows(data.mostAccurateRanking,player => compactTime(player.avgGap))}`,'final-recap-accuracy-screen',accuracyName(data.mostAccurate,'is-green')),
       screen('Least accurate',accuracyTitle('Least accurate'),leastAccuracyCopy,`<div class="final-recap-stat-grid">${stat(compactTime(data.leastAccurate?.avgGap),'Average distance')}${stat(data.leastAccurate?.bets || 0,word(data.leastAccurate?.bets || 0,'Bet measured','Bets measured'))}${stat(data.leastAccurate?.wins || 0,word(data.leastAccurate?.wins || 0,'Win','Wins'))}</div>${runnerUpRows(data.leastAccurateRanking,player => compactTime(player.avgGap))}`,'final-recap-accuracy-screen',accuracyName(data.leastAccurate,'is-red')),
@@ -683,7 +665,7 @@
   }
 
   let revealStep=0;
-  const revealSelector='.final-recap-title-player,.final-recap-copy,.final-recap-stat,.final-recap-exact-winner,.final-recap-exact-others,.final-recap-empty,.final-recap-no-winner-grid,.fw-lead-summary,.final-recap-lead-grid,.final-recap-showcase-card,.final-recap-specific-stat,.final-recap-podium-place,.final-recap-runner-ups,.fw-near,.fw-mosaic>article,.fw-media>figure,.final-recap-thankyou-standings';
+  const revealSelector=' .fw-precision,.final-recap-title-player,.final-recap-copy,.final-recap-stat,.final-recap-exact-winner,.final-recap-exact-others,.final-recap-empty,.final-recap-no-winner-grid,.fw-lead-summary,.final-recap-lead-grid,.final-recap-showcase-card,.final-recap-specific-stat,.final-recap-podium-place,.final-recap-runner-ups,.fw-near,.fw-mosaic>article,.fw-media>figure,.final-recap-thankyou-standings';
   function steps(screen){
     const nodes=[...screen.querySelectorAll(revealSelector)].filter(n=>!n.parentElement.closest(revealSelector));
     const podium=nodes.filter(n=>n.matches('.final-recap-podium-place'));
