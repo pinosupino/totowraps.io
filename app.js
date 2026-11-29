@@ -1540,6 +1540,22 @@ function finalWrapReady(){
  const completed=new Set((S.days||[]).filter(d=>d.wrapTime&&(d.unit||'main')==='main').map(d=>displayToISO(d.date)));
  return dates.length>=DISPLAY_TOTAL_DAYS && dates.every(d=>completed.has(d)) && Object.keys(getLiveGames()).length===0 && !S.today;
 }
+function finalPodiumKey(){
+ return JSON.stringify([DISPLAY_TOTAL_DAYS,(S.days||[]).filter(d=>d.wrapTime).map(d=>[d.date,d.unit||'main',d.wrapTime]).sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)))]);
+}
+function renderFinalToday(){
+ const archived=S.finalPodiumArchivedKey===finalPodiumKey();
+ const board=getStandingsEntries();
+ const podium=[2,1,3].map(rank=>{const rows=board.filter(r=>r.rank===rank);return rows.length?`<section data-rank="${rank}"><strong>${rank}</strong><b>${rows.map(r=>esc(r.player.name)).join('<br>')}</b><small>${rows[0].score} pts · ${rows[0].wins} W</small></section>`:'';}).join('');
+ return `<div class="tab-page-frame"><div class="fw-today-finale">${archived?'':`<h1>THE FINAL PODIUM</h1><div class="fw-celebration-podium">${podium}</div>`}<button type="button" class="fw-celebration-launch" data-fw-today-launch><strong>TOTOWRAPPED</strong><small>YOUR GAME. YOUR STORY.</small></button>${!archived&&IS_ADMIN&&currentUser?'<button type="button" class="btn fw-archive-podium" data-fw-archive-podium>Archive Podium</button>':''}</div></div>`;
+}
+document.addEventListener('click',async e=>{
+ const btn=e.target.closest('[data-fw-archive-podium]');
+ if(!btn||!IS_ADMIN||!currentUser||!finalWrapReady())return;
+ if(!confirm('Archive the final podium for everyone? TOTOWRAPPED will remain available.'))return;
+ btn.disabled=true;const prev=cloneState();S.finalPodiumArchivedKey=finalPodiumKey();
+ if(!await saveS())restoreAfterFailedSave(prev);render();
+});
 function recapModeDetails(name, entries) {
  const totals=new Map(), victims=new Map(), pairs=new Map(), holders=new Map();
  const add=(map,n,v=1)=>{if(n)map.set(n,(map.get(n)||0)+v);};
@@ -4409,6 +4425,7 @@ function bindLiveUnitSwitcher() {
 }
 
 function renderPlayerToday() {
+  if(finalWrapReady()) return renderFinalToday();
   const t = S.today;
   const lastDay =
     getLatestHistoryEntry();
@@ -4629,6 +4646,7 @@ function renderCancelLiveUnitAction(day=S.today) {
 }
 
 function renderToday() {
+  if(finalWrapReady()) return renderFinalToday();
   const t = S.today;
   const lastWinningDay =
     getLatestWinningHistoryEntry();

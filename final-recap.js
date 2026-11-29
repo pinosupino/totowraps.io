@@ -838,46 +838,16 @@
       if (delta > 45) updateScreen(screenIndex - 1);
     }, {passive:true});
   }
-  let finalCelebration = null;
-  let wasReady = false;
-  function closeCelebration() {
-    finalCelebration?.remove(); finalCelebration = null;
-  }
-  function showCelebration() {
-    if (finalCelebration || recap) return;
-    finalCelebration = document.createElement('div');
-    finalCelebration.className = 'fw-final-celebration';
-    finalCelebration.setAttribute('role','dialog');
-    finalCelebration.setAttribute('aria-label','Final podium');
-    const board = state.recapBoard || [];
-    finalCelebration.innerHTML = `<button class="fw-celebration-close" aria-label="Close">×</button><h1>THE FINAL PODIUM</h1><div class="fw-celebration-podium">${[2,1,3].map(rank=>{const rows=board.filter(r=>r.rank===rank);return rows.length?`<section data-rank="${rank}"><strong>${rank}</strong><b>${rows.map(r=>esc(r.name)).join('<br>')}</b><small>${rows[0].score} pts · ${rows[0].wins} W</small></section>`:'';}).join('')}</div><button class="fw-celebration-launch"><strong>TOTOWRAPPED</strong><small>YOUR GAME. YOUR STORY.</small></button>`;
-    finalCelebration.querySelector('.fw-celebration-close').onclick=closeCelebration;
-    finalCelebration.querySelector('.fw-celebration-launch').onclick=()=>{closeCelebration();openRecap();};
-    document.body.appendChild(finalCelebration);
-  }
   function showEntry() {
-    const existing = document.querySelector('.final-recap-entry');
-    if (!state || !displayedProgressIsFinal()) {
-      existing?.remove();
-      closeCelebration();
-      wasReady = false;
-      return;
+    document.querySelectorAll('.final-recap-entry,.fw-final-celebration').forEach(el=>el.remove());
+    if (!state || !displayedProgressIsFinal()) return;
+    const podium=document.querySelector('.fw-today-finale .fw-celebration-podium');
+    if(podium){
+      const key='tw-final-podium-'+state.productionDays+'-'+(state.days||[]).map(d=>d.date+'|'+d.wrapTime).join(';');
+      if(podium.closest('.sec.on'))try{if(localStorage.getItem('tw-final-podium-seen')!==key){podium.classList.add('fw-podium-reveal');localStorage.setItem('tw-final-podium-seen',key);}}catch{}
     }
-    if (existing) return;
-    const button = document.createElement('button');
-    button.className = 'final-recap-entry';
-    button.type = 'button';
-    button.innerHTML = '<strong>TOTOWRAPPED</strong><small>YOUR GAME. YOUR STORY.</small>';
-    button.addEventListener('click', openRecap);
-    document.body.appendChild(button);
-    if (!wasReady) {
-      const key = 'tw-final-podium-'+state.productionDays+'-'+(state.days||[]).map(d=>d.date+'|'+d.wrapTime).join(';');
-      let seen=false;
-      try {seen=localStorage.getItem('tw-final-podium-seen')===key; localStorage.setItem('tw-final-podium-seen',key);} catch {}
-      if(!seen) showCelebration();
-    }
-    wasReady=true;
   }
+  document.addEventListener('click',event=>{if(event.target.closest('[data-fw-today-launch]'))openRecap();});
   function receiveState() {
     state = window.__TOTOWRAP_RECAP_STATE__;
     showEntry();
