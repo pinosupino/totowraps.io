@@ -1544,19 +1544,19 @@ function recapModeDetails(name, entries) {
  const totals=new Map(), victims=new Map(), pairs=new Map(), holders=new Map();
  const add=(map,n,v=1)=>{if(n)map.set(n,(map.get(n)||0)+v);};
  const top=map=>{const a=[...map].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));return a.length?a.filter(x=>x[1]===a[0][1]).map(x=>x[0]).join(', ')+' · '+a[0][1]:'—';};
- let points=0,exact=0,green=0,yellow=0,bossLoss=0,bossWin=0,pairCount=0;
+ let points=0,exact=0,green=0,yellow=0,bossLoss=0,bossWin=0,pairCount=0; const winningPairs=new Set();
  for(const d of entries){
   const winners=name==='First Take of the Day'?ftoWinners(d):(d.noWinner?[]:(d.winners|| (d.winner?[{name:d.winner}]:[])).map(w=>w.name));
   const ps=d.penalties||[];
   if(name==='First Take of the Day'){points+=winners.length;for(const n of winners){add(totals,n);if((d.bets||[]).some(b=>b.name===n&&ftoBetTime(b.time).slice(0,5)===d.result.slice(0,5)))exact++;}}
   else if(name==='Steal the Day'){for(const p of ps.filter(p=>p.reason==='steal-the-day')){points+=Math.abs(p.points);add(victims,p.name,Math.abs(p.points));}for(const n of winners)add(totals,n);}
   else if(name==='Crown'){add(holders,d.crownDay?.holder);for(const p of ps.filter(p=>p.reason==='crown-day-bonus'))points+=Number(p.points)||0;}
-  else if(name==='Chained Together'){for(const pair of chainedPairs(d)){pairCount++;if(pair.every(n=>winners.includes(n))){const v=2*(Number(d.points)||0);points+=v;add(pairs,[...pair].sort().join(' & '),v);}}}
+  else if(name==='Chained Together'){for(const pair of chainedPairs(d)){pairCount++;if(pair.every(n=>didPlayerWinDay(n,d))){const v=2*(Number(d.points)||0);points+=v;const label=[...pair].sort().join(' & ');winningPairs.add(label);add(pairs,label,v);}}}
   else if(name==='TotoDerby'){const teams=new Set(winners.map(n=>derbyTeam(d,n)));if(teams.has('green'))green++;if(teams.has('yellow'))yellow++;points+=winners.length*(Number(d.points)||0)+ps.filter(p=>p.reason==='derby-team').reduce((a,p)=>a+Number(p.points||0),0);for(const n of winners)add(totals,n);}
   else if(name==='Fight the Boss'){for(const p of ps){if(p.reason==='boss-win'){bossWin++;add(totals,p.name);}if(p.reason==='boss-loss')bossLoss++;}}
   else {points+=winners.length*(Number(d.points)||0);for(const n of winners)add(totals,n);}
  }
- switch(name){case 'First Take of the Day':return [['Points awarded',points],['Exact winning bets',exact],['The Early Bird · wins',top(totals)]];case 'Steal the Day':return [['Points stolen',points],['Most Wanted · wins',top(totals)],['Most robbed · points',top(victims)]];case 'Crown':return [['Players crowned',holders.size],['Crown bonus points',points],['The Monarch · crowns',top(holders)]];case 'Chained Together':return [['Pair appearances',pairCount],['Winning pair points',points],['Partners in Crime · points',top(pairs)]];case 'TotoDerby':return [['Green / Yellow wins',green+' : '+yellow],['Team points',points],['MVP · decisive wins',top(totals)]];case 'Fight the Boss':return [['Challenger wins',bossWin],['Challenger losses',bossLoss],['Boss Slayer · wins',top(totals)]];default:return [['Winner points',points],['Most wins',top(totals)]];}
+ switch(name){case 'First Take of the Day':return [['Points awarded',points],['Exact winning bets',exact],['The Early Bird · wins',top(totals)]];case 'Steal the Day':return [['Points stolen',points],['Most Wanted · wins',top(totals)],['Most robbed · points',top(victims)]];case 'Crown':return [['Players crowned',holders.size],['Crown bonus points',points],['The Monarch · crowns',top(holders)]];case 'Chained Together':return [['Pair appearances',pairCount],['Winning pair points',points],['Winning pairs',[...winningPairs].join(' · ')||'—'],['Partners in Crime · points',top(pairs)]];case 'TotoDerby':return [['Green / Yellow wins',green+' : '+yellow],['Team points',points],['MVP · decisive wins',top(totals)]];case 'Fight the Boss':return [['Challenger wins',bossWin],['Challenger losses',bossLoss],['Boss Slayer · wins',top(totals)]];default:return [['Winner points',points],['Most wins',top(totals)]];}
 }
 function compareRecapStandings(a,b){return b.score-a.score||b.wins-a.wins||String(a.name).localeCompare(String(b.name));}
 function recapLeadHistory(days){

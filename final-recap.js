@@ -651,8 +651,10 @@
       screen('Final standings','The podium','Third place. Second place. And the winner.',podiumHtml),
       screen('','Thank you!',esc(cfg.closingMessage||'').replace(/\n/g,'<br>')+(cfg.closingSignature?'<br><span class="fw-letter-signature">'+esc(cfg.closingSignature)+'</span>':''),'','final-recap-shirt-screen')
     ];
-    const near=state.recapNear||[];
-    screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${near.length ? `<div class="fw-near-hero"><b>${near[0].nearMisses}</b><strong>${esc(near[0].name)}</strong><small>Near misses</small></div>` : ''}${near.slice(1,5).map((r,i)=>`<div><strong>${i+2}. ${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')||'No eligible players yet'}</div>`));
+    const near=(state.recapNear||[]).filter(r=>r.nearMisses>0);
+    const nearLeaders=near.filter(r=>r.nearMisses===near[0]?.nearMisses);
+    const nearOthers=near.filter(r=>r.nearMisses!==near[0]?.nearMisses).slice(0,4);
+    screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${nearLeaders.length ? `<div class="fw-near-hero"><b>${nearLeaders[0].nearMisses}</b><strong>${nearLeaders.map(r=>esc(r.name)).join(' · ')}</strong><small>Near misses${nearLeaders.length>1?' each':''}</small></div>${nearOthers.map(r=>`<div><strong>${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')}` : 'No near misses yet'}</div>`));
     const modes=state.recapModes||[];
     screens.splice(11,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><small>${m.count} ${word(m.count,'game','games')}</small>${(m.details||[]).map(([label,value])=>`<div class="fw-mode-stat"><b>${esc(String(value))}</b><small>${esc(label)}</small></div>`).join('')}<small>${esc(m.copy)}</small></article>`).join('')}</div>`):'');
     screens.splice(12,0,cfg.media?.length?screen('Production memories','Previously on TotoWrap®…','The numbers tell one story. The footage tells another.',`<div class="fw-media">${cfg.media.filter(m=>m.url).map(m=>`<figure>${m.type.startsWith('video/')?`<video controls playsinline ${m.audio?'':'muted'} src="${esc(m.url)}"></video>`:`<img src="${esc(m.url)}" alt="${esc(m.caption||m.name)}">`}<figcaption>${esc(m.caption||'')}</figcaption></figure>`).join('')}</div>`):'');
