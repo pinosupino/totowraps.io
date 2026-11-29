@@ -411,7 +411,7 @@
           .filter(item => item.wins * bestWinRatePlayer.bets === bestWinRatePlayer.wins * item.bets)
           .sort((a,b) => b.wins-a.wins || b.bets-a.bets || a.name.localeCompare(b.name))
       : [];
-    return {days,list,leaderboard,totalBets,totalForgot,noWinnerEntries,exactDays,closestWrong,furthestNoWinner,furthestWinningDay,leadChanges,mostAccurate,leastAccurate,mostAccurateRanking,leastAccurateRanking,mostReliable,mostForgot,exactPlayers,longestStreak,closeWrongLeaders,bestWinRate,winRateRanking};
+    return {days,list,leaderboard,totalBets,totalForgot,noWinnerEntries,exactDays,closestWrong,furthestNoWinner,furthestWinningDay,leadChanges:source.recapLeadChanges||leadChanges,mostAccurate,leastAccurate,mostAccurateRanking,leastAccurateRanking,mostReliable,mostForgot,exactPlayers,longestStreak,closeWrongLeaders,bestWinRate,winRateRanking};
   }
 
   function stat(value, label) {
@@ -579,7 +579,7 @@
   }
   function screen(kicker, title, copy='', content='', className='', afterTitle='') {
     return `<section class="final-recap-screen ${className}">
-      <div class="final-recap-title">${title}</div>
+      <div class="fw-kicker">${esc(kicker)}</div><div class="final-recap-title">${title}</div>
       ${afterTitle}
       ${copy ? `<p class="final-recap-copy">${copy}</p>` : ''}
       ${content}
@@ -590,7 +590,7 @@
     const projectDays = data.days.length;
     const projectMainDays = displayedProjectTotalDays(projectDays);
     const openingTitle = `<span class="final-recap-opening-title"><span style="--opening-title-index:0">The</span><span style="--opening-title-index:1">Final</span><span style="--opening-title-index:2">Wrap</span></span>`;
-    const openingCopy = `Well guys, here it is. The final day of shoot.*<br><br>We’ve actually made it to end of this insane project, at least for us lucky Italians.<br><br>We’ve been through every season and every weather, every mood and every emotion, every Friday night shoot, every 12 hour day, every Helen speech, every 30 minutes martini. And we’ve made it through all of it thanks to one, beautiful, unifying thing: gambling.<br><br>I want to thank all of you for participating in this game and making it what it is now, because Totowrap doesn’t exist without a bunch of similarly mentally ill people coming together to fight over which second wrap was called at. So, from the bottom of my heart, thank you.<br><br>Not all of us have been here since the beginning and not all the people that started playing got to the finish line, but we were all part of it anyway and I want to share with you what we’ve accomplished in this incredible, crazy, amazing, nightmarish, infinite project we’ve been on. May it help us find the help we all so desperately need.<br><br>So we can win even more on the next one!<br><br><span class="final-recap-opening-footnote">*in Italy</span>`;
+    const openingCopy = 'Every minute. Every bet. Every shooting day.';
     const projectDayTitle = `<span class="final-recap-title-left"><span class="final-recap-title-line">${projectMainDays} ${word(projectMainDays,'Shooting day','Shooting days')}</span></span>`;
     const players = data.list.length;
     const podiumByRank = new Map(groupedFinalLeaderboard(data).filter(group => group.rank <= 3).map(group => [group.rank,group]));
@@ -646,7 +646,7 @@
         </div>`
       : '<div class="final-recap-empty">Nobody landed an exact bet.</div>';
     const screens = [
-      screen('TotoSWrap final recap',cfg.openingTitle?esc(cfg.openingTitle):openingTitle,(cfg.subtitle?esc(cfg.subtitle)+"<br><br>":"")+(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><br>"+esc(cfg.signature):""),'','final-recap-opening-screen'),
+      screen('TotoSWrap final recap',openingTitle,(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><br>"+esc(cfg.signature):""),'','final-recap-opening-screen'),
       screen('The project in numbers',projectDayTitle,'',`<div class="final-recap-stat-grid">${stat(players,word(players,'Player','Players'))}${stat(data.totalBets,word(data.totalBets,'Bet placed','Bets placed'))}${stat(data.totalForgot,word(data.totalForgot,'Forgotten bet','Forgotten bets'))}</div>`),
       screen('Perfect timing',`<span class="final-recap-number">${data.exactDays}</span> exact ${word(data.exactDays,'bet','bets')}`,'',exactCards,'final-recap-exact-screen'),
       screen('Nobody won',`<span class="final-recap-number">${data.noWinnerEntries.length}</span> no-winner ${word(data.noWinnerEntries.length,'day','days')}`,'Expected wrap compared with the official wrap.',noWinnerRows(data.noWinnerEntries)),
@@ -667,7 +667,7 @@
       screen('The highs and lows','Every second counted','',`<div class="final-recap-showcase-grid">
         ${splitShowcaseAward('Closest wrong bet',data.closestWrong?.name || '—',data.closestWrong ? compactTime(data.closestWrong.gap) : '—','green',data.closestWrong ? `Day ${data.closestWrong.dayIndex} · ${formatDate(data.closestWrong.date)}` : '')}
         ${furthestComparisonCard(data.furthestNoWinner,data.furthestWinningDay)}
-        ${splitShowcaseAward('Most bets less than 1 minute away from winning',data.closeWrongLeaders.length ? data.closeWrongLeaders.map(item => item.name).join(', ') : '—',data.closeWrongLeaders.length ? `${data.closeWrongLeaders[0].closeWrong} ${word(data.closeWrongLeaders[0].closeWrong,'bet','bets')}` : '—','gold')}
+
       </div>`),
       screen('Showing up matters','The regulars','',`<div class="final-recap-showcase-grid">
         ${splitShowcaseAward('Most bets placed',data.mostReliable.length ? data.mostReliable.map(item => item.name).join(', ') : '—',data.mostReliable.length ? `${data.mostReliable[0].bets} ${word(data.mostReliable[0].bets,'bet','bets')}` : '—','green')}
@@ -676,15 +676,14 @@
       </div>`),
       screen('The race for first','Leaderboard lead changes',`${data.leadChanges.length} ${word(data.leadChanges.length,'change','changes')} at the top of the standings.`,leadChangeRows(data.leadChanges),'final-recap-lead-screen'),
       screen('Final standings','The podium','Third place. Second place. And the winner.',podiumHtml),
-      screen('',esc(cfg.closingTitle||'Thank you!'),esc(cfg.closingMessage||''),`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
+      screen('','Thank you!',esc(cfg.closingMessage||'').replace(/\n/g,'<br>')+(cfg.closingSignature?'<br><br>'+esc(cfg.closingSignature):''),`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
     ];
     const near=state.recapNear||[];
     screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${near.slice(0,5).map((r,i)=>`<div><strong>${i+1}. ${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')||'No eligible players yet'}</div>`));
     const modes=state.recapModes||[];
-    screens.splice(10,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><b>${m.count}</b><small>${esc(cfg.jokes?.[m.name]||m.copy)}</small></article>`).join('')}</div>`):'');
+    screens.splice(11,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><small>${m.count} ${word(m.count,'game','games')}</small>${(m.details||[]).map(([label,value])=>`<div class="fw-mode-stat"><b>${esc(String(value))}</b><small>${esc(label)}</small></div>`).join('')}<small>${esc(m.copy)}</small></article>`).join('')}</div>`):'');
     screens.splice(12,0,cfg.media?.length?screen('Production memories','Previously on TotoWrap®…','The numbers tell one story. The footage tells another.',`<div class="fw-media">${cfg.media.filter(m=>m.url).map(m=>`<figure>${m.type.startsWith('video/')?`<video controls playsinline ${m.audio?'':'muted'} src="${esc(m.url)}"></video>`:`<img src="${esc(m.url)}" alt="${esc(m.caption||m.name)}">`}<figcaption>${esc(m.caption||'')}</figcaption></figure>`).join('')}</div>`):'');
-    const sequence=cfg.chapters||screens.map((_,id)=>({id,enabled:true}));
-    return sequence.filter(c=>c.enabled&&screens[c.id]).map(c=>{let html=screens[c.id];if(c.title)html=html.replace(/(<div class="final-recap-title">)[\s\S]*?(<\/div>)/,(_,a,b)=>a+esc(c.title)+b);if(c.copy)html=html.replace('</section>',`<p class="final-recap-copy">${esc(c.copy)}</p></section>`);return html;});
+    return screens.map((html,i)=>html&&html.replace('<section class="final-recap-screen ',`<section data-chapter="${i+1}" class="final-recap-screen `)).filter(Boolean);
   }
 
   function updateScreen(next) {
@@ -757,7 +756,7 @@
     return Boolean(screens?.length && screenIndex === screens.length - 1);
   }
   function advanceRecap() {
-    if (isLastScreen()) return closeRecap();
+    if (isLastScreen()) return;
     updateScreen(screenIndex + 1);
   }
   function closeRecap() {
@@ -785,7 +784,7 @@
     recap.innerHTML = `
       <button class="fw-exit" type="button" data-fw-exit>×</button><div class="final-recap-top"><img class="final-recap-logo" src="imgs/totowrap.png" alt="TotoWrap"></div>
       <div class="final-recap-track">${screens.join('')}</div>
-      <div class="final-recap-progress">${screens.map((_,index) => `<button class="final-recap-dot${index===0?' on':''}" type="button" data-recap-screen="${index}" aria-label="Open recap screen ${index+1}"></button>`).join('')}</div>`;
+      <div class="fw-nav"><button data-fw-prev aria-label="Previous">‹</button><button data-fw-next aria-label="Next">›</button></div><div class="final-recap-progress">${screens.map((_,index) => `<button class="final-recap-dot${index===0?' on':''}" type="button" data-recap-screen="${index}" aria-label="Open recap screen ${index+1}"></button>`).join('')}</div>`;
     document.body.appendChild(recap);
     recap.querySelectorAll('.final-recap-reaction-media').forEach(media => {
       const video = media.querySelector('video');
@@ -851,13 +850,14 @@
     recap.addEventListener('click', event => {
       if(event.target.closest('[data-fw-exit]')){closeRecap();if(preview)window.dispatchEvent(new CustomEvent('totowrap-return-studio',{detail:cfg}));return;}
       if(event.target.closest('.fw-media'))return;
+      if(event.target.closest('[data-fw-prev]'))return updateScreen(screenIndex-1);
+      if(event.target.closest('[data-fw-next]'))return advanceRecap();
       const dot = event.target.closest('[data-recap-screen]');
       if (dot) {
         const requestedScreen = Number(dot.dataset.recapScreen);
         return updateScreen(requestedScreen);
       }
       if (event.target.closest('[data-recap-replay]')) return updateScreen(0);
-      advanceRecap();
     });
     recap.addEventListener('touchstart', event => { swipeStartX = event.touches[0]?.clientX ?? null; }, {passive:true});
     recap.addEventListener('touchend', event => {

@@ -1540,10 +1540,39 @@ function finalWrapReady(){
  const completed=new Set(getHistoryEntries().filter(d=>d.wrapTime&&(d.unit||'main')==='main').map(d=>displayToISO(d.date)));
  return dates.length>=DISPLAY_TOTAL_DAYS && dates.every(d=>completed.has(d)) && !Object.values(getLiveGames()).some(d=>!d.wrapTime);
 }
+function recapModeDetails(name, entries) {
+ const totals=new Map(), victims=new Map(), pairs=new Map(), holders=new Map();
+ const add=(map,n,v=1)=>{if(n)map.set(n,(map.get(n)||0)+v);};
+ const top=map=>{const a=[...map].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));return a.length?a.filter(x=>x[1]===a[0][1]).map(x=>x[0]).join(', ')+' · '+a[0][1]:'—';};
+ let points=0,exact=0,green=0,yellow=0,bossLoss=0,bossWin=0,pairCount=0;
+ for(const d of entries){
+  const winners=name==='First Take of the Day'?ftoWinners(d):(d.noWinner?[]:(d.winners|| (d.winner?[{name:d.winner}]:[])).map(w=>w.name));
+  const ps=d.penalties||[];
+  if(name==='First Take of the Day'){points+=winners.length;for(const n of winners){add(totals,n);if((d.bets||[]).some(b=>b.name===n&&ftoBetTime(b.time).slice(0,5)===d.result.slice(0,5)))exact++;}}
+  else if(name==='Steal the Day'){for(const p of ps.filter(p=>p.reason==='steal-the-day')){points+=Math.abs(p.points);add(victims,p.name,Math.abs(p.points));}for(const n of winners)add(totals,n);}
+  else if(name==='Crown'){add(holders,d.crownDay?.holder);for(const p of ps.filter(p=>p.reason==='crown-day-bonus'))points+=Number(p.points)||0;}
+  else if(name==='Chained Together'){for(const pair of chainedPairs(d)){pairCount++;if(pair.every(n=>winners.includes(n))){const v=2*(Number(d.points)||0);points+=v;add(pairs,[...pair].sort().join(' & '),v);}}}
+  else if(name==='TotoDerby'){const teams=new Set(winners.map(n=>derbyTeam(d,n)));if(teams.has('green'))green++;if(teams.has('yellow'))yellow++;points+=winners.length*(Number(d.points)||0)+ps.filter(p=>p.reason==='derby-team').reduce((a,p)=>a+Number(p.points||0),0);for(const n of winners)add(totals,n);}
+  else if(name==='Fight the Boss'){for(const p of ps){if(p.reason==='boss-win'){bossWin++;add(totals,p.name);}if(p.reason==='boss-loss')bossLoss++;}}
+  else {points+=winners.length*(Number(d.points)||0);for(const n of winners)add(totals,n);}
+ }
+ switch(name){case 'First Take of the Day':return [['Points awarded',points],['Exact winning bets',exact],['The Early Bird · wins',top(totals)]];case 'Steal the Day':return [['Points stolen',points],['Most Wanted · wins',top(totals)],['Most robbed · points',top(victims)]];case 'Crown':return [['Players crowned',holders.size],['Crown bonus points',points],['The Monarch · crowns',top(holders)]];case 'Chained Together':return [['Pair appearances',pairCount],['Winning pair points',points],['Partners in Crime · points',top(pairs)]];case 'TotoDerby':return [['Green / Yellow wins',green+' : '+yellow],['Team points',points],['MVP · decisive wins',top(totals)]];case 'Fight the Boss':return [['Challenger wins',bossWin],['Challenger losses',bossLoss],['Boss Slayer · wins',top(totals)]];default:return [['Winner points',points],['Most wins',top(totals)]];}
+}
+function compareRecapStandings(a,b){return b.score-a.score||b.wins-a.wins||String(a.name).localeCompare(String(b.name));}
+function recapLeadHistory(days){
+ const rows=getSortedPlayerRoster().map(p=>({name:p.name,score:0,wins:0})), byName=new Map(rows.map(r=>[r.name,r]));
+ const events=[], changes=[];let previous=null;
+ for(const [date,g] of Object.entries(ftoStore()))if(g.result)events.push({date,time:g.result,fto:ftoWinners(g)});
+ days.forEach((d,i)=>events.push({date:displayToISO(d.date),time:d.wrapTime,day:d,index:i}));
+ events.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
+ for(const e of events){if(e.fto){for(const n of e.fto){const r=byName.get(n);if(r)r.score++;}}else{const d=e.day;for(const n of (d.noWinner?[]:(d.winners||(d.winner?[{name:d.winner}]:[])).map(w=>w.name))){const r=byName.get(n);if(r){r.score+=Number(d.points)||0;r.wins++;}}for(const p of [...(d.penalties||[]),...(d.stealNoBetPenalties||[])]){const r=byName.get(p.name);if(r)r.score+=Number(p.points)||0;}}
+ const leader=[...rows].sort(compareRecapStandings)[0];if(!leader||leader.score<=0)continue;if(previous&&previous!==leader.name)changes.push({dayIndex:e.index??days.findIndex(d=>displayToISO(d.date)===e.date),from:previous,to:leader.name});previous=leader.name;
+ }return changes;
+}
 function publishRecapState(){
  const days=getHistoryEntries().filter(d=>d.wrapTime);
  const modes=[['First Take of the Day',Object.values(ftoStore()).filter(g=>g.result),'Double the predictions. Double the anxiety.'],['Steal the Day',days.filter(isStealTheDay),'Crime does pay.'],['Crown',days.filter(isCrownDay),'A very unstable monarchy.'],['Chained Together',days.filter(d=>chainedPairs(d).length),'Shared ambitions. Shared consequences.'],['TotoDerby',days.filter(isDerby),'Friendship is temporary.'],['Fight the Boss',days.filter(bossConfig),'Management was not amused.'],['Crazy Day',days.filter(getCrazyDayConfig),'Normality was never an option.']];
- window.__TOTOWRAP_RECAP_STATE__={...cloneState(),days,recapReady:finalWrapReady(),recapAdmin:IS_ADMIN&&!!currentUser,productionDays:DISPLAY_TOTAL_DAYS,recapBoard:getStandingsEntries().map(e=>({name:e.player.name,score:e.score,wins:e.wins,rank:e.rank})),recapNear:getNearMissLeaderboard().rows,recapModes:modes.filter(m=>m[1].length).map(([name,entries,copy])=>({name,count:entries.length,copy})),recapFTO:Object.entries(ftoStore()).filter(([k,g])=>g.result).map(([date,g])=>({date,winners:ftoWinners(g)}))};
+ window.__TOTOWRAP_RECAP_STATE__={...cloneState(),days,recapReady:finalWrapReady(),recapAdmin:IS_ADMIN&&!!currentUser,productionDays:DISPLAY_TOTAL_DAYS,recapBoard:getStandingsEntries().map(e=>({name:e.player.name,score:e.score,wins:e.wins,rank:e.rank})),recapNear:getNearMissLeaderboard().rows,recapModes:modes.filter(m=>m[1].length).map(([name,entries,copy])=>({name,count:entries.length,copy,details:recapModeDetails(name,entries)})),recapLeadChanges:recapLeadHistory(days),recapFTO:Object.entries(ftoStore()).filter(([k,g])=>g.result).map(([date,g])=>({date,winners:ftoWinners(g)}))};
  window.dispatchEvent(new CustomEvent('totowrap-recap-state-ready'));
 }
 
@@ -5856,9 +5885,7 @@ function getStandingsEntries() {
     score: (Number(S.scores[player.name]) || 0) + ftoPointsFor(player.name),
     wins: getBoardPlayerStats(player.name).wins
   })).sort((a, b) => {
-    if (b.score !== a.score) return b.score - a.score;
-    if (b.wins !== a.wins) return b.wins - a.wins;
-    return String(a.player.name || '').localeCompare(String(b.player.name || ''));
+    return compareRecapStandings({...a,name:a.player.name},{...b,name:b.player.name});
   });
   let previousRank = null;
   let previousScore = null;
@@ -10829,19 +10856,19 @@ async function derbyExport(day,final){
 
 function renameDerbyPlayer(day,oldName,newName){if(!isDerby(day))return;for(const k of ["yellow","green"])day.totoDerby[k]=day.totoDerby[k].map(n=>n===oldName?newName:n);for(const p of day.penalties||[])if(p.name===oldName&&p.reason==="derby-team")p.name=newName;}
 
-var FW_CHAPTERS=['The Final Wrap','The Project in Numbers','Perfect Timing','Nobody Won','Most Accurate','Least Accurate','Best Win Rate','Near Misses','Every Second Counted','The Regulars','Breaking the Rules','Leaderboard Lead Changes','Previously on TotoWrap®…','The Podium','Thank You!'];
+
 async function openFinalStudio(draft){
  if(!IS_ADMIN||!currentUser)return;
  const ref=doc(db,'totowrap','finalWrapStudio');
  let cfg={}, storageError=false;
- if(draft?.chapters) { cfg=draft; storageError=!!draft._storageError; }
+ if(draft && typeof draft==='object' && ! (draft instanceof Event)) { cfg=draft; storageError=!!draft._storageError; }
  else try { cfg=LOCAL_TEST_MODE?JSON.parse(localStorage.getItem('fw-studio')||'{}'):(await getDocFromServer(ref)).data()||{}; } catch(e) { storageError=true; console.error('Studio configuration unavailable',e); }
  cfg._storageError=storageError;
- cfg.chapters=cfg.chapters||FW_CHAPTERS.map((name,i)=>({id:i,name,enabled:true}));cfg.media=cfg.media||[];
+ for(const k of ['chapters','jokes','openingTitle','subtitle','closingTitle'])delete cfg[k];cfg.media=cfg.media||[];
  const el=document.createElement('dialog');el.className='fw-studio';document.body.append(el);
- const draw=()=>{el.innerHTML=`<h2>The Final Wrap Studio</h2>${storageError?'<p role="alert">Firestore configuration unavailable. Private Preview is available; saving and uploads require access. Close and reopen after configuring permissions.</p>':''}<button class="btn" data-fw="close">Close</button><h3>Opening & Closing</h3>${['openingTitle','subtitle','letter','signature','closingTitle','closingMessage'].map(k=>`<label>${k}<textarea data-field="${k}">${esc(cfg[k]||'')}</textarea></label>`).join('')}<h3>Chapters</h3>${cfg.chapters.map((c,i)=>`<div class="fw-row"><input type="checkbox" data-enable="${i}" ${c.enabled?'checked':''}><strong>${esc(FW_CHAPTERS[c.id])}</strong><button data-move="${i}" data-dir="-1">↑</button><button data-move="${i}" data-dir="1">↓</button></div><input data-title="${i}" placeholder="Custom title" value="${esc(c.title||'')}"><textarea data-copy="${i}" placeholder="Custom copy / joke">${esc(c.copy||'')}</textarea>`).join('')}<h3>Breaking the Rules · jokes</h3>${['First Take of the Day','Steal the Day','Crown','Chained Together','TotoDerby','Fight the Boss','Crazy Day'].map(n=>`<label>${n}<input data-joke="${n}" value="${esc(cfg.jokes?.[n]||'')}"></label>`).join('')}<h3>Previously on TotoWrap®…</h3><input type="file" multiple accept="image/*,video/mp4,video/webm" data-upload ${storageError?'disabled':''}>${cfg.media.map((m,i)=>`<div class="fw-row"><span>${esc(m.name)}</span><button data-media-move="${i}" data-dir="-1">↑</button><button data-media-move="${i}" data-dir="1">↓</button><button data-remove="${i}">Remove</button></div><input data-caption="${i}" placeholder="Caption" value="${esc(m.caption||'')}"><label><input type="checkbox" data-audio="${i}" ${m.audio?'checked':''}> Audio</label>`).join('')}<div class="fw-actions"><button class="btn" data-fw="preview">Private Preview</button><button class="btn" data-fw="save" ${storageError?'disabled':''}>Save changes</button></div>`;};
- el.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.field)cfg[d.field]=t.value;if(d.enable!==undefined)cfg.chapters[d.enable].enabled=t.checked;if(d.title!==undefined)cfg.chapters[d.title].title=t.value;if(d.copy!==undefined)cfg.chapters[d.copy].copy=t.value;if(d.caption!==undefined)cfg.media[d.caption].caption=t.value;if(d.audio!==undefined)cfg.media[d.audio].audio=t.checked;if(d.joke){cfg.jokes||={};cfg.jokes[d.joke]=t.value;}});
- el.addEventListener('click',async e=>{const d=e.target.dataset;const move=(a,i,dir)=>{const j=i+dir;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];draw();}};if(d.move!==undefined)move(cfg.chapters,+d.move,+d.dir);if(d.mediaMove!==undefined)move(cfg.media,+d.mediaMove,+d.dir);if(d.remove!==undefined){cfg.media.splice(+d.remove,1);draw();}if(d.fw==='close')el.close();if(d.fw==='preview'){el.close();window.dispatchEvent(new CustomEvent('totowrap-open-final-recap',{detail:{preview:true,config:cfg}}));}if(d.fw==='save'&&!storageError){try{const {_storageError,...saved}=cfg;if(LOCAL_TEST_MODE)localStorage.setItem('fw-studio',JSON.stringify(saved));else await setDoc(ref,saved);toast('Studio saved','ok');}catch(err){toast('Studio save failed','err');}}});
+ const draw=()=>{el.innerHTML=`<header class="fw-studio-header"><small>ADMIN ONLY</small><button class="btn" data-fw="close">Close</button><h2>The Final Wrap Studio</h2></header>${storageError?'<p role="alert">Firestore unavailable. Preview works; saving and uploads require access.</p>':''}<button class="fw-preview" data-fw="preview">▶ Private Preview <small>Watch the full experience</small></button><details open><summary>Opening Letter</summary><label>President’s message<textarea rows="7" data-field="letter">${esc(cfg.letter||'')}</textarea></label><label>Signature<input data-field="signature" value="${esc(cfg.signature||'')}"></label></details><details><summary>Previously on TotoWrap®…</summary><input type="file" multiple accept="image/*,video/mp4,video/webm" data-upload ${storageError?'disabled':''}>${cfg.media.map((m,i)=>`<div class="fw-row"><span>${esc(m.name)}</span><button data-media-move="${i}" data-dir="-1">↑</button><button data-media-move="${i}" data-dir="1">↓</button><button data-remove="${i}">Remove</button></div><input data-caption="${i}" placeholder="Caption" value="${esc(m.caption||'')}"><label><input type="checkbox" data-audio="${i}" ${m.audio?'checked':''}> Audio</label>`).join('')}</details><details><summary>Closing Message</summary><textarea rows="5" data-field="closingMessage">${esc(cfg.closingMessage||'')}</textarea><label>Signature<input data-field="closingSignature" value="${esc(cfg.closingSignature||'')}"></label></details><div class="fw-actions"><button class="btn" data-fw="save" ${storageError?'disabled':''}>Save changes</button></div>`;};
+ el.addEventListener('input',e=>{const t=e.target,d=t.dataset;if(d.field)cfg[d.field]=t.value;if(d.caption!==undefined)cfg.media[d.caption].caption=t.value;if(d.audio!==undefined)cfg.media[d.audio].audio=t.checked;});
+ el.addEventListener('click',async e=>{const d=e.target.dataset;const move=(a,i,dir)=>{const j=i+dir;if(j>=0&&j<a.length){[a[i],a[j]]=[a[j],a[i]];draw();}};if(d.mediaMove!==undefined)move(cfg.media,+d.mediaMove,+d.dir);if(d.remove!==undefined){cfg.media.splice(+d.remove,1);draw();}if(d.fw==='close')el.close();if(d.fw==='preview'){el.close();window.dispatchEvent(new CustomEvent('totowrap-open-final-recap',{detail:{preview:true,config:cfg}}));}if(d.fw==='save'&&!storageError){try{const {_storageError,...saved}=cfg;if(LOCAL_TEST_MODE)localStorage.setItem('fw-studio',JSON.stringify(saved));else await setDoc(ref,saved);toast('Studio saved','ok');}catch(err){toast('Studio save failed','err');}}});
  el.addEventListener('change',async e=>{if(storageError||!e.target.hasAttribute('data-upload'))return;if(LOCAL_TEST_MODE)return toast('Media upload requires Firebase','err');const files=[...e.target.files];e.target.disabled=true;try{for(const file of files){if(file.size>100*1024*1024)throw Error('File too large');const path='final-wrap/'+crypto.randomUUID();await uploadBytes(storageRef(getStorage(fbApp),path),file,{contentType:file.type});cfg.media.push({path,name:file.name,type:file.type,caption:'',audio:false});}draw();}catch(err){toast('Upload failed: check Storage configuration','err');draw();}});
  el.addEventListener('close',()=>el.remove());draw();el.showModal();
 }
