@@ -411,7 +411,7 @@
           .filter(item => item.wins * bestWinRatePlayer.bets === bestWinRatePlayer.wins * item.bets)
           .sort((a,b) => b.wins-a.wins || b.bets-a.bets || a.name.localeCompare(b.name))
       : [];
-    return {days,list,leaderboard,totalBets,totalForgot,noWinnerEntries,exactDays,closestWrong,furthestNoWinner,furthestWinningDay,leadChanges:source.recapLeadChanges||leadChanges,mostAccurate,leastAccurate,mostAccurateRanking,leastAccurateRanking,mostReliable,mostForgot,exactPlayers,longestStreak,closeWrongLeaders,bestWinRate,winRateRanking};
+    return {days,list,leaderboard,totalBets,totalForgot,noWinnerEntries,exactDays,closestWrong,furthestNoWinner,furthestWinningDay,leadChanges:source.recapLeadership?.changes||source.recapLeadChanges||leadChanges,mostAccurate,leastAccurate,mostAccurateRanking,leastAccurateRanking,mostReliable,mostForgot,exactPlayers,longestStreak,closeWrongLeaders,bestWinRate,winRateRanking};
   }
 
   function stat(value, label) {
@@ -484,7 +484,7 @@
     return `<div class="final-recap-thankyou-standings">
       <div class="final-recap-thankyou-top">${topRows}</div>
       <div class="final-recap-thankyou-rest">${rows(rest)}</div>
-      <p class="final-recap-closing-copy">It was an honor to freerun with you</p>
+  
     </div>`;
   }
 
@@ -566,16 +566,9 @@
       </div>`).join('')}</div>`;
   }
   function leadChangeRows(changes) {
-    if (!changes.length) return '<div class="final-recap-empty">The same player held first place throughout the project.</div>';
-    return `<div class="final-recap-lead-grid">${changes.map(change => `
-      <div class="final-recap-lead-change">
-        <span>Day ${change.dayIndex}</span>
-        <div class="final-recap-lead-names">
-          <div><small>Previous leader</small><b>${esc(change.from)}</b></div>
-          <i>→</i>
-          <div><small>New leader</small><strong>${esc(change.to)}</strong></div>
-        </div>
-      </div>`).join('')}</div>`;
+    const info=state.recapLeadership||{};
+    const award=(label,item)=>item?.count?`<div class="fw-lead-award"><small>${label}</small><strong>${esc(item.names.join(', '))}</strong><b>${item.count} ${word(item.count,'day','days')}</b></div>`:'';
+    return `<div class="fw-lead-summary">${award('Longest consecutive reign',info.longest)}${award('Most days at the top',info.total)}</div><div class="final-recap-lead-grid">${changes.map(c=>`<div class="final-recap-lead-change"><small>${c.dayIndex>0?'DAY '+c.dayIndex:esc(formatDate(c.date))}</small><span>${esc(c.from)} → <strong>${esc(c.to)}</strong></span></div>`).join('')||'<div>No lead changes yet.</div>'}</div>`;
   }
   function screen(kicker, title, copy='', content='', className='', afterTitle='') {
     return `<section class="final-recap-screen ${className}">
@@ -608,7 +601,7 @@
     const accuracyTitle = label => `<span class="final-recap-title-nowrap">${esc(label)}</span>`;
     const accuracyName = (player, tone) => player ? `<div class="final-recap-title-player ${tone}">${esc(player.name)}</div>` : '';
     const runnerUpRows = (players, valueFor) => {
-      const rows = (players || []).slice(1);
+      const rows = (players || []).slice(1,6);
       if (!rows.length) return '';
       const ordinal = place => {
         const mod100 = place % 100;
@@ -676,20 +669,21 @@
         ${splitShowcaseAward('Most forgotten bets',data.mostForgot?.name || '—',data.mostForgot ? `${data.mostForgot.forgot} forgotten ${word(data.mostForgot.forgot,'bet','bets')}` : '—','red')}
         ${data.longestStreak[0]?.longestWinStreak >= 2 ? splitShowcaseAward('Longest winning streak',data.longestStreak.length ? data.longestStreak.map(item => item.name).join(', ') : '—',data.longestStreak.length ? `${data.longestStreak[0].longestWinStreak} consecutive ${word(data.longestStreak[0].longestWinStreak,'win','wins')}` : '—','gold') : ''}
       </div>`),
-      screen('The race for first','Leaderboard lead changes',`${data.leadChanges.length} ${word(data.leadChanges.length,'change','changes')} at the top of the standings.`,leadChangeRows(data.leadChanges),'final-recap-lead-screen'),
+      screen('The race for first','Leaderboard lead changes',`${data.leadChanges.length} ${word(data.leadChanges.length,'change','changes')} at the top · ${state.recapLeadership?.leaders||0} different leaders.`,leadChangeRows(data.leadChanges),'final-recap-lead-screen'),
       screen('Final standings','The podium','Third place. Second place. And the winner.',podiumHtml),
-      screen('','Thank you!',esc(cfg.closingMessage||'').replace(/\n/g,'<br>')+(cfg.closingSignature?'<br><span class="fw-letter-signature">'+esc(cfg.closingSignature)+'</span>':''),`${thankYouStandings(data)}<button class="final-recap-replay" type="button" data-recap-replay>Rewatch recap again</button>`,'final-recap-shirt-screen')
+      screen('','Thank you!',esc(cfg.closingMessage||'').replace(/\n/g,'<br>')+(cfg.closingSignature?'<br><span class="fw-letter-signature">'+esc(cfg.closingSignature)+'</span>':''),'','final-recap-shirt-screen')
     ];
     const near=state.recapNear||[];
     screens.splice(7,0,screen('Near misses','NEAR MISSES','So close. So often. For absolutely nothing.',`<div class="fw-near">${near.length ? `<div class="fw-near-hero"><b>${near[0].nearMisses}</b><strong>${esc(near[0].name)}</strong><small>Near misses</small></div>` : ''}${near.slice(1,5).map((r,i)=>`<div><strong>${i+2}. ${esc(r.name)}</strong><span>${r.nearMisses} near misses</span></div>`).join('')||'No eligible players yet'}</div>`));
     const modes=state.recapModes||[];
     screens.splice(11,0,modes.length?screen('Special days','Breaking the Rules.','One game. Many ways to ruin your day.',`<div class="fw-mosaic">${modes.map((m,i)=>`<article data-mode="${esc(m.name)}"><strong>${esc(m.name)}</strong><small>${m.count} ${word(m.count,'game','games')}</small>${(m.details||[]).map(([label,value])=>`<div class="fw-mode-stat"><b>${esc(String(value))}</b><small>${esc(label)}</small></div>`).join('')}<small>${esc(m.copy)}</small></article>`).join('')}</div>`):'');
     screens.splice(12,0,cfg.media?.length?screen('Production memories','Previously on TotoWrap®…','The numbers tell one story. The footage tells another.',`<div class="fw-media">${cfg.media.filter(m=>m.url).map(m=>`<figure>${m.type.startsWith('video/')?`<video controls playsinline ${m.audio?'':'muted'} src="${esc(m.url)}"></video>`:`<img src="${esc(m.url)}" alt="${esc(m.caption||m.name)}">`}<figcaption>${esc(m.caption||'')}</figcaption></figure>`).join('')}</div>`):'');
-    return screens.map((html,i)=>html&&html.replace('<section class="final-recap-screen ',`<section data-chapter="${i+1}" class="final-recap-screen `)).filter(Boolean);
+    screens.push(screen('TOTOWRAPPED','Final standings.','',thankYouStandings(data),'final-recap-shirt-screen fw-high-density'));
+    return screens.map((html,i)=>html&&html.replace('<section class="final-recap-screen ',`<section data-chapter="${Math.min(i+1,15)}" class="final-recap-screen `)).filter(Boolean);
   }
 
   let revealStep=0;
-  const revealSelector='.final-recap-title-player,.final-recap-copy,.final-recap-stat,.final-recap-exact-winner,.final-recap-exact-others,.final-recap-empty,.final-recap-no-winner-grid,.final-recap-lead-grid,.final-recap-showcase-card,.final-recap-specific-stat,.final-recap-podium-place,.final-recap-runner-ups,.fw-near,.fw-mosaic>article,.fw-media>figure,.final-recap-thankyou-standings';
+  const revealSelector='.final-recap-title-player,.final-recap-copy,.final-recap-stat,.final-recap-exact-winner,.final-recap-exact-others,.final-recap-empty,.final-recap-no-winner-grid,.fw-lead-summary,.final-recap-lead-grid,.final-recap-showcase-card,.final-recap-specific-stat,.final-recap-podium-place,.final-recap-runner-ups,.fw-near,.fw-mosaic>article,.fw-media>figure,.final-recap-thankyou-standings';
   function steps(screen){
     const nodes=[...screen.querySelectorAll(revealSelector)].filter(n=>!n.parentElement.closest(revealSelector));
     const podium=nodes.filter(n=>n.matches('.final-recap-podium-place'));
@@ -717,14 +711,14 @@
     try{
       await document.fonts?.ready;
       if(!window.html2canvas) await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js';script.onload=resolve;script.onerror=reject;document.head.append(script);});
-      const width=screen.clientWidth;
+      const width=screen.clientWidth; const height=Math.round(width*16/9);
       const canvas=await window.html2canvas(screen,{scale:1080/width,useCORS:true,backgroundColor:getComputedStyle(screen).getPropertyValue('--paper').trim(),onclone:async(doc,copy)=>{
         copy.querySelectorAll('.fw-pending,.fw-revealed').forEach(n=>{n.classList.remove('fw-pending','fw-revealed');n.inert=false;});
         copy.querySelectorAll('button').forEach(n=>n.remove());
-        copy.style.setProperty('height','auto','important');copy.style.setProperty('min-height',screen.clientHeight+'px','important');copy.style.setProperty('overflow','visible','important');copy.style.setProperty('width',width+'px','important');copy.style.setProperty('max-height','none','important');copy.scrollTop=0;
+        copy.style.setProperty('height','auto','important');copy.style.setProperty('min-height',height+'px','important');copy.style.setProperty('overflow','visible','important');copy.style.setProperty('width',width+'px','important');copy.style.setProperty('max-height','none','important');copy.scrollTop=0;
         await doc.fonts?.ready;
       }});
-      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+      const output=document.createElement('canvas');output.width=1080;output.height=1920;const ctx=output.getContext('2d');ctx.fillStyle=getComputedStyle(screen).getPropertyValue('--paper').trim();ctx.fillRect(0,0,1080,1920);const ratio=Math.min(1080/canvas.width,1920/canvas.height);ctx.drawImage(canvas,(1080-canvas.width*ratio)/2,(1920-canvas.height*ratio)/2,canvas.width*ratio,canvas.height*ratio);const blob=await new Promise(resolve=>output.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
     }catch(err){console.error(err);alert('Could not export this slide. Media may require Firebase CORS access.');}finally{button.disabled=false;button.textContent='Share slide ↓';}
   }
   function currentScreen() {

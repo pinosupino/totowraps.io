@@ -1561,18 +1561,21 @@ function recapModeDetails(name, entries) {
 function compareRecapStandings(a,b){return b.score-a.score||b.wins-a.wins||String(a.name).localeCompare(String(b.name));}
 function recapLeadHistory(days){
  const rows=getSortedPlayerRoster().map(p=>({name:p.name,score:0,wins:0})), byName=new Map(rows.map(r=>[r.name,r]));
- const events=[], changes=[];let previous=null;
+ const events=[], changes=[], daily=new Map();let previous=null;
  for(const [date,g] of Object.entries(ftoStore()))if(g.result)events.push({date,time:g.result,fto:ftoWinners(g)});
  days.forEach((d,i)=>events.push({date:displayToISO(d.date),time:d.wrapTime,day:d,index:i}));
  events.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
  for(const e of events){if(e.fto){for(const n of e.fto){const r=byName.get(n);if(r){r.score++;r.wins++;}}}else{const d=e.day;for(const n of (d.noWinner?[]:(d.winners||(d.winner?[{name:d.winner}]:[])).map(w=>w.name))){const r=byName.get(n);if(r){r.score+=Number(d.points)||0;r.wins++;}}for(const p of [...(d.penalties||[]),...(d.stealNoBetPenalties||[])]){const r=byName.get(p.name);if(r)r.score+=Number(p.points)||0;}}
- const sorted=[...rows].sort(compareRecapStandings);const prior=byName.get(previous);const leader=prior&&sorted[0]?.score===prior.score&&sorted[0]?.wins===prior.wins?prior:sorted[0];if(!leader||leader.score<=0)continue;if(previous&&previous!==leader.name)changes.push({dayIndex:e.index??days.findIndex(d=>displayToISO(d.date)===e.date),from:previous,to:leader.name});previous=leader.name;
- }return changes;
+ const sorted=[...rows].sort(compareRecapStandings);const prior=byName.get(previous);const leader=prior&&sorted[0]?.score===prior.score&&sorted[0]?.wins===prior.wins?prior:sorted[0];if(!leader||leader.score<=0)continue;if(previous&&previous!==leader.name)changes.push({dayIndex:[...new Set(days.map(d=>displayToISO(d.date)))].indexOf(e.date)+1,date:e.date,from:previous,to:leader.name});previous=leader.name;daily.set(e.date,leader.name);
+ }
+ const totals=new Map(), streaks=new Map();let last=null,run=0;for(const [,name] of [...daily].sort(([a],[b])=>a.localeCompare(b))){totals.set(name,(totals.get(name)||0)+1);run=name===last?run+1:1;streaks.set(name,Math.max(streaks.get(name)||0,run));last=name;}
+ const best=m=>{const count=Math.max(0,...m.values());return {count,names:[...m].filter(([,v])=>v===count).map(([n])=>n)};};
+ return {changes,leaders:totals.size,longest:best(streaks),total:best(totals)};
 }
 function publishRecapState(){
  const days=getHistoryEntries().filter(d=>d.wrapTime);
  const modes=[['First Take of the Day',Object.values(ftoStore()).filter(g=>g.result),'Double the predictions. Double the anxiety.'],['Steal the Day',days.filter(isStealTheDay),'Crime does pay.'],['Crown',days.filter(isCrownDay),'A very unstable monarchy.'],['Chained Together',days.filter(d=>chainedPairs(d).length),'Shared ambitions. Shared consequences.'],['TotoDerby',days.filter(isDerby),'Friendship is temporary.'],['Fight the Boss',days.filter(bossConfig),'Management was not amused.'],['Crazy Day',days.filter(getCrazyDayConfig),'Normality was never an option.']];
- window.__TOTOWRAP_RECAP_STATE__={...cloneState(),days,recapReady:finalWrapReady(),recapAdmin:IS_ADMIN&&!!currentUser,productionDays:DISPLAY_TOTAL_DAYS,recapBoard:getStandingsEntries().map(e=>({name:e.player.name,score:e.score,wins:e.wins,rank:e.rank})),recapNear:getNearMissLeaderboard().rows,recapModes:modes.filter(m=>m[1].length).map(([name,entries,copy])=>({name,count:entries.length,copy,details:recapModeDetails(name,entries)})),recapLeadChanges:recapLeadHistory(days),recapFTO:Object.entries(ftoStore()).filter(([k,g])=>g.result).map(([date,g])=>({date,winners:ftoWinners(g)}))};
+ window.__TOTOWRAP_RECAP_STATE__={...cloneState(),days,recapReady:finalWrapReady(),recapAdmin:IS_ADMIN&&!!currentUser,productionDays:DISPLAY_TOTAL_DAYS,recapBoard:getStandingsEntries().map(e=>({name:e.player.name,score:e.score,wins:e.wins,rank:e.rank})),recapNear:getNearMissLeaderboard().rows,recapModes:modes.filter(m=>m[1].length).map(([name,entries,copy])=>({name,count:entries.length,copy,details:recapModeDetails(name,entries)})),recapLeadership:recapLeadHistory(days),recapFTO:Object.entries(ftoStore()).filter(([k,g])=>g.result).map(([date,g])=>({date,winners:ftoWinners(g)}))};
  window.dispatchEvent(new CustomEvent('totowrap-recap-state-ready'));
 }
 
