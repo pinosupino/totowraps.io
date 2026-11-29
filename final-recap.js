@@ -686,67 +686,45 @@
     return screens.map((html,i)=>html&&html.replace('<section class="final-recap-screen ',`<section data-chapter="${i+1}" class="final-recap-screen `)).filter(Boolean);
   }
 
-  function updateScreen(next) {
-    if (!recap) return;
-    const screens = recap.querySelectorAll('.final-recap-screen');
-    const previousScreen = screens[screenIndex] || null;
-    const nextIndex = Math.max(0, Math.min(next, screens.length - 1));
-    screenIndex = nextIndex;
-    const nextScreen = screens[screenIndex] || null;
-    recap.querySelector('.final-recap-track').style.transform = `translateX(-${screenIndex * 100}%)`;
-    screens.forEach(screen => {
-      if (screen !== previousScreen && screen !== nextScreen) screen.classList.remove('is-active','is-leaving');
-    });
-    if (previousScreen && previousScreen !== nextScreen) {
-      previousScreen.classList.add('is-leaving');
-      clearTimeout(previousScreen._recapLeavingTimer);
-      previousScreen._recapLeavingTimer = setTimeout(() => {
-        previousScreen.classList.remove('is-active','is-leaving');
-      }, 680);
-    }
-    if (nextScreen) {
-      clearTimeout(nextScreen._recapLeavingTimer);
-      nextScreen.classList.remove('is-leaving');
-    }
-    requestAnimationFrame(() => {
-      const screen = screens[screenIndex];
-      const title = screen?.querySelector('.final-recap-title');
-      if (!screen || !title) return;
-      const titleRect = title.getBoundingClientRect();
-      screen.style.setProperty('--recap-title-center-shift', `${window.innerHeight / 2 - (titleRect.top + titleRect.height / 2)}px`);
-      const revealables = screen.querySelectorAll(`
-        .final-recap-stat,
-        .final-recap-exact-winner,
-        .final-recap-exact-others > div,
-        .final-recap-empty,
-        .final-recap-no-winner-day,
-        .final-recap-lead-change,
-        .final-recap-showcase-card,
-        .final-recap-reaction-card,
-        .final-recap-specific-stat,
-        .final-recap-standings-image-frame,
-        .final-recap-closing-copy,
-        .final-recap-podium-place,
-        .final-recap-runner-up,
-        .final-recap-thankyou-row,
-        .final-recap-replay
-      `);
-      revealables.forEach((item,index) => item.style.setProperty('--recap-reveal-index',index));
-      const podiumPlaces = [...screen.querySelectorAll('.final-recap-podium-place')];
-      if (podiumPlaces.length) {
-        const podiumRevealOrder = {3:0,2:1,1:2};
-        podiumPlaces.forEach(item => {
-          const place = Number(item.dataset.place);
-          item.style.setProperty('--recap-reveal-index',podiumRevealOrder[place] ?? 0);
-        });
-      }
-      screen.classList.add('is-active');
-    });
-    recap.querySelectorAll('.final-recap-dot').forEach((dot,index) => dot.classList.toggle('on',index === screenIndex));
-    recap.querySelectorAll('video').forEach(video => {
-      if (video.closest('.final-recap-screen') === screens[screenIndex] && video.readyState >= 2) video.play().catch(() => {});
-      else video.pause();
-    });
+  let revealStep=0;
+  const revealSelector='.final-recap-title-player,.final-recap-copy,.final-recap-stat,.final-recap-exact-winner,.final-recap-exact-others>div,.final-recap-empty,.final-recap-no-winner-day,.final-recap-lead-change,.final-recap-showcase-card,.final-recap-specific-stat,.final-recap-podium-place,.final-recap-runner-up,.fw-near>div,.fw-mosaic>article,.fw-media>figure,.final-recap-thankyou-standings';
+  function steps(screen){
+    const nodes=[...screen.querySelectorAll(revealSelector)].filter(n=>!n.parentElement.closest(revealSelector));
+    const podium=nodes.filter(n=>n.matches('.final-recap-podium-place'));
+    if(podium.length){return [...nodes.filter(n=>!podium.includes(n)),...podium.sort((a,b)=>+b.dataset.place-+a.dataset.place)];}
+    return nodes;
+  }
+  function renderStep(scroll=false){
+    const screen=currentScreen();if(!screen)return;
+    const nodes=steps(screen);nodes.forEach((n,i)=>{const hidden=i>=revealStep;const wasHidden=n.classList.contains('fw-pending');n.classList.toggle('fw-pending',hidden);n.classList.toggle('fw-revealed',wasHidden&&!hidden);n.inert=hidden;});
+    if(scroll&&revealStep>0){const n=nodes[revealStep-1];if(n&&n.getBoundingClientRect().bottom>screen.getBoundingClientRect().bottom)n.scrollIntoView({block:'nearest',behavior:'smooth'});}
+    recap.querySelector('[data-fw-count]').textContent=`${screenIndex+1} / ${recap.querySelectorAll('.final-recap-screen').length}`;
+  }
+  function updateScreen(next,full=false) {
+    if(!recap)return;const screens=[...recap.querySelectorAll('.final-recap-screen')];
+    screenIndex=Math.max(0,Math.min(next,screens.length-1));
+    screens.forEach((screen,i)=>{screen.classList.toggle('is-active',i===screenIndex);screen.hidden=i!==screenIndex;screen.inert=i!==screenIndex;});
+    revealStep=full?steps(screens[screenIndex]).length:0;screens[screenIndex].scrollTop=0;renderStep();
+    recap.querySelectorAll('.final-recap-dot').forEach((dot,i)=>dot.classList.toggle('on',i===screenIndex));
+    recap.querySelectorAll('video').forEach(v=>v.pause());
+  }
+  function retreatRecap(){if(revealStep>0){revealStep--;renderStep();}else if(screenIndex>0)updateScreen(screenIndex-1,true);}
+  async function exportSlide(){
+    const screen=currentScreen(),button=recap.querySelector('[data-fw-share]');if(!screen||button.disabled)return;
+    button.disabled=true;button.textContent='Preparing…';
+    try{
+      await document.fonts?.ready;
+      const clone=screen.cloneNode(true);clone.hidden=false;clone.inert=false;clone.querySelectorAll('.fw-pending').forEach(n=>n.classList.remove('fw-pending'));clone.querySelectorAll('button').forEach(n=>n.remove());
+      const canvas=document.createElement('canvas');canvas.width=1080;canvas.height=1920;const ctx=canvas.getContext('2d');const style=getComputedStyle(screen);const paper=style.getPropertyValue('--paper').trim(),ink=style.getPropertyValue('--ink').trim();
+      const items=[];const add=(text,size=34,weight=500)=>{if(text?.trim())items.push({text:text.trim(),size,weight});};
+      add('TOTOWRAP® · THE FINAL WRAP',24,800);add(clone.querySelector('.fw-kicker')?.textContent,28,700);add(clone.querySelector('.final-recap-title')?.textContent,76,850);
+      const nodes=steps(clone);for(const n of nodes){if(n.matches('.fw-media>figure')){const original=steps(screen)[nodes.indexOf(n)];const media=original?.querySelector('img,video');items.push({media,text:n.textContent.trim(),size:26,weight:500});}else if(n.matches('.final-recap-thankyou-standings')){n.querySelectorAll('.final-recap-thankyou-row').forEach(r=>add([...r.children].map(c=>c.textContent.trim()).join(' · '),30,600));}else{add([...n.childNodes].map(c=>c.textContent.trim()).filter(Boolean).join(' · '),n.matches('.final-recap-title-player')?58:36,650);}}
+      const wrap=(text,width)=>{const lines=[];let line='';for(const word of text.split(/\s+/)){const next=line?line+' '+word:word;if(ctx.measureText(next).width>width&&line){lines.push(line);line=word;}else line=next;}if(line)lines.push(line);return lines;};
+      let scale=1,layout,total;do{layout=items.map(it=>{const size=Math.max(12,it.size*scale);ctx.font=`${it.weight} ${size}px Google Sans Flex, sans-serif`;const lines=wrap(it.text||'',920);return {...it,size,lines,height:lines.length*size*1.2+18*scale+(it.media?260*scale:0)};});total=layout.reduce((a,b)=>a+b.height,0);if(total>1690)scale*=.91;}while(total>1690&&scale>.12);
+      canvas.height=Math.max(1920,Math.ceil(total+210));ctx.fillStyle=paper;ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle=ink;ctx.textAlign='center';ctx.textBaseline='top';let y=Math.max(90,(canvas.height-total)/2);for(const it of layout){ctx.font=`${it.weight} ${it.size}px Google Sans Flex, sans-serif`;if(it.media){try{const m=it.media,w=m.videoWidth||m.naturalWidth,h=m.videoHeight||m.naturalHeight;if(w&&h){const ratio=Math.min(920/w,240*scale/h);ctx.drawImage(m,(1080-w*ratio)/2,y,w*ratio,h*ratio);}}catch{}y+=260*scale;}for(const line of it.lines){ctx.fillText(line,540,y,920);y+=it.size*1.2;}y+=18*scale;}
+      ctx.font='600 25px Google Sans Flex, sans-serif';ctx.fillText(`${screenIndex+1} / ${recap.querySelectorAll('.final-recap-screen').length}`,540,canvas.height-55);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+    }catch(err){console.error(err);alert('Could not export this slide. Media may require Firebase CORS access.');}finally{button.disabled=false;button.textContent='Share slide ↓';}
   }
   function currentScreen() {
     return recap?.querySelectorAll('.final-recap-screen')?.[screenIndex] || null;
@@ -756,8 +734,8 @@
     return Boolean(screens?.length && screenIndex === screens.length - 1);
   }
   function advanceRecap() {
-    if (isLastScreen()) return;
-    updateScreen(screenIndex + 1);
+    const nodes=steps(currentScreen());if(revealStep<nodes.length){revealStep++;renderStep(true);return;}
+    if (!isLastScreen()) updateScreen(screenIndex + 1);
   }
   function closeRecap() {
     if (!recap) return;
@@ -784,7 +762,7 @@
     recap.innerHTML = `
       <button class="fw-exit" type="button" data-fw-exit>×</button><div class="final-recap-top"><img class="final-recap-logo" src="imgs/totowrap.png" alt="TotoWrap"></div>
       <div class="final-recap-track">${screens.join('')}</div>
-      <div class="fw-nav"><button data-fw-prev aria-label="Previous">‹</button><button data-fw-next aria-label="Next">›</button></div><div class="final-recap-progress">${screens.map((_,index) => `<button class="final-recap-dot${index===0?' on':''}" type="button" data-recap-screen="${index}" aria-label="Open recap screen ${index+1}"></button>`).join('')}</div>`;
+      <div class="fw-nav"><button data-fw-prev aria-label="Previous">‹</button><button data-fw-share>Share slide ↓</button><span data-fw-count></span><button data-fw-next aria-label="Next">›</button></div><div class="final-recap-progress">${screens.map((_,index) => `<button class="final-recap-dot${index===0?' on':''}" type="button" data-recap-screen="${index}" aria-label="Open recap screen ${index+1}"></button>`).join('')}</div>`;
     document.body.appendChild(recap);
     recap.querySelectorAll('.final-recap-reaction-media').forEach(media => {
       const video = media.querySelector('video');
@@ -849,8 +827,9 @@
     requestAnimationFrame(() => recap?.classList.add('is-open'));
     recap.addEventListener('click', event => {
       if(event.target.closest('[data-fw-exit]')){closeRecap();if(preview)window.dispatchEvent(new CustomEvent('totowrap-return-studio',{detail:cfg}));return;}
-      if(event.target.closest('.fw-media'))return;
-      if(event.target.closest('[data-fw-prev]'))return updateScreen(screenIndex-1);
+      if(event.target.closest('[data-fw-share]'))return exportSlide();
+      if(event.target.closest('video,button,input,a')&&!event.target.closest('[data-fw-prev],[data-fw-next],[data-recap-screen],[data-recap-replay]'))return;
+      if(event.target.closest('[data-fw-prev]'))return retreatRecap();
       if(event.target.closest('[data-fw-next]'))return advanceRecap();
       const dot = event.target.closest('[data-recap-screen]');
       if (dot) {
@@ -858,6 +837,7 @@
         return updateScreen(requestedScreen);
       }
       if (event.target.closest('[data-recap-replay]')) return updateScreen(0);
+      if(event.target.closest('.final-recap-screen'))advanceRecap();
     });
     recap.addEventListener('touchstart', event => { swipeStartX = event.touches[0]?.clientX ?? null; }, {passive:true});
     recap.addEventListener('touchend', event => {
@@ -865,7 +845,7 @@
       const end = event.changedTouches[0]?.clientX ?? swipeStartX;
       const delta = end - swipeStartX;
       swipeStartX = null;
-      if (delta < -45) return advanceRecap();
+      if (delta < -45) return updateScreen(screenIndex+1);
       if (delta > 45) updateScreen(screenIndex - 1);
     }, {passive:true});
   }
@@ -894,7 +874,8 @@
     if (event.key === 'ArrowRight') {
       advanceRecap();
     }
-    if (event.key === 'ArrowLeft') updateScreen(screenIndex - 1);
+    if (event.key === 'ArrowLeft') retreatRecap();
+    if(event.key==='Escape')recap.querySelector('[data-fw-exit]').click();
   });
   if (window.__TOTOWRAP_RECAP_STATE__) receiveState();
 })();
