@@ -470,8 +470,9 @@
     const rest = ranked.filter(entry => !(entry.score > 0 && Number(entry.rank) <= 3));
 
     const topRows = topGroups.map(group => `<div class="fw-standing-medal" data-rank="${group.rank}"><b>${group.rank}</b><strong>${group.players.map(player => esc(player.name)).join(' · ')}</strong><small>${group.score} pts · ${group.wins} W</small></div>`).join('');
-    const rows = rest.map(entry => `<div class="fw-standing-line"><span>${esc(entry.rank)}</span><strong>${esc(entry.name)}</strong><b>${entry.score}</b><span>${entry.wins}</span></div>`).join('');
-    return `<div class="final-recap-thankyou-standings fw-compact-board"><div class="fw-standing-medals">${topRows}</div><div class="fw-standing-legend">PTS = points · W = total wins</div><div class="fw-standing-list" style="--board-rows:${Math.max(1,Math.ceil(rest.length/2))}">${rows}</div></div>`;
+    const half = Math.ceil(rest.length/2);
+    const column = entries => `<div class="fw-standing-column"><div class="fw-standing-line fw-standing-head"><span>POS</span><strong>PLAYER</strong><b>PTS</b><span>W</span></div>${entries.map(entry=>`<div class="fw-standing-line"><span>${esc(entry.rank)}</span><strong>${esc(entry.name)}</strong><b>${entry.score}</b><span>${entry.wins}</span></div>`).join('')}</div>`;
+    return `<div class="final-recap-thankyou-standings fw-compact-board" style="--board-rows:${Math.max(1,half)}"><div class="fw-standing-medals">${topRows}</div><div class="fw-standing-list">${column(rest.slice(0,half))}${column(rest.slice(half))}</div><div class="fw-standing-legend">PTS = points · W = total wins</div></div>`;
   }
 
   function finalStandingsImageFrame(data) {
@@ -614,14 +615,9 @@
     const leastAccuracyCopy = data.leastAccurate
       ? `Average distance was ${esc(compactTime(data.leastAccurate.avgGap))} from the official wrap across ${data.leastAccurate.bets} ${word(data.leastAccurate.bets,'bet','bets')}.`
       : 'There is not enough completed data to calculate accuracy yet.';
-    const exactGroups = data.exactPlayers.reduce((groups,item) => {
-      const group = groups.find(entry => entry.exact === item.exact);
-      if (group) group.names.push(item.name);
-      else groups.push({ exact:item.exact, names:[item.name] });
-      return groups;
-    }, []);
-    const exactTotal = data.exactPlayers.reduce((sum,p)=>sum+p.exact,0);
-    const exactCards = `<div class="final-recap-exact-stage fw-precision"><div class="fw-precision-target"><b>${exactTotal}</b><span>${word(exactTotal,'Exact WRAP prediction','Exact WRAP predictions')}</span></div><div class="fw-precision-meta"><b>${data.exactDays}</b> shooting ${word(data.exactDays,'day','days')} · <b>${data.exactPlayers.length}</b> ${word(data.exactPlayers.length,'player','players')}</div>${exactGroups.length ? `<div class="final-recap-exact-winner"><span>PRECISION ${word(exactGroups[0].names.length,'MASTER','MASTERS')}</span><strong>${nameList(exactGroups[0].names)}</strong><b>${exactGroups[0].exact} exact ${word(exactGroups[0].exact,'prediction','predictions')} each</b></div>${exactGroups.length>1?`<div class="final-recap-exact-others">${exactGroups.slice(1).map(g=>`<div><strong>${nameList(g.names)}</strong><span>${g.exact} exact ${word(g.exact,'prediction','predictions')} each</span></div>`).join('')}</div>`:''}`:'<div class="final-recap-empty">Nobody landed an exact WRAP prediction.</div>'}</div>`;
+    const exactEvents = data.days.flatMap((day,i) => [...new Set(winnerNames(day))].filter(name=>isExactWinner(name,day)).map(name=>({name,day:i+1,date:day.date||day.approvedDate,time:String(day.wrapTime||'').slice(0,5)})));
+    const exactTotal = exactEvents.length;
+    const exactCards = `<div class="fw-precision fw-exact-story"><div class="fw-exact-hero"><b>${exactTotal}</b><div><strong>Right on the minute.</strong><span>${word(exactTotal,'Exact WRAP prediction','Exact WRAP predictions')}</span></div></div><div class="fw-exact-events" style="--exact-count:${Math.max(1,exactTotal)}">${exactEvents.map(e=>`<article><small>DAY ${String(e.day).padStart(2,'0')} · ${esc(formatDate(e.date))}</small><div><strong>${esc(e.name)}</strong><b>${esc(e.time)}</b></div></article>`).join('') || '<p>Nobody landed an exact WRAP prediction.</p>'}</div><div class="fw-precision-meta">${data.exactDays} shooting ${word(data.exactDays,'day','days')} · ${data.exactPlayers.length} ${word(data.exactPlayers.length,'player','players')}</div></div>`;
     const screens = [
       screen('TOTOWRAPPED',openingTitle,(cfg.letter?esc(cfg.letter).replace(/\n/g,"<br>"):openingCopy)+(cfg.signature?"<br><span class=\"fw-letter-signature\">"+esc(cfg.signature)+"</span>":""),'','final-recap-opening-screen'),
       screen('The project in numbers',projectDayTitle,'',`<div class="final-recap-stat-grid">${stat(players,word(players,'Player','Players'))}${stat(data.totalBets,word(data.totalBets,'Bet placed','Bets placed'))}${stat(data.totalForgot,word(data.totalForgot,'Forgotten bet','Forgotten bets'))}</div>`,'fw-project-screen'),
@@ -697,7 +693,7 @@
       const canvas=await window.html2canvas(screen,{scale:1080/width,useCORS:true,backgroundColor:getComputedStyle(screen).getPropertyValue('--paper').trim(),onclone:async(doc,copy)=>{
         copy.querySelectorAll('.fw-pending,.fw-revealed').forEach(n=>{n.classList.remove('fw-pending','fw-revealed');n.inert=false;});
         copy.querySelectorAll('button').forEach(n=>n.remove());
-        copy.style.setProperty('height','auto','important');copy.style.setProperty('min-height',height+'px','important');copy.style.setProperty('overflow','visible','important');copy.style.setProperty('width',width+'px','important');copy.style.setProperty('max-height','none','important');copy.scrollTop=0;
+        copy.style.setProperty('height','auto','important');copy.style.setProperty('min-height',height+'px','important');copy.style.setProperty('overflow','visible','important');copy.style.setProperty('width',width+'px','important');copy.style.setProperty('max-height','none','important');if(copy.classList.contains('fw-high-density')){copy.style.setProperty('height',height+'px','important');copy.style.setProperty('overflow','hidden','important');}copy.scrollTop=0;
         await doc.fonts?.ready;
       }});
       const output=document.createElement('canvas');output.width=1080;output.height=1920;const ctx=output.getContext('2d');ctx.fillStyle=getComputedStyle(screen).getPropertyValue('--paper').trim();ctx.fillRect(0,0,1080,1920);const ratio=Math.min(1080/canvas.width,1920/canvas.height);ctx.drawImage(canvas,(1080-canvas.width*ratio)/2,(1920-canvas.height*ratio)/2,canvas.width*ratio,canvas.height*ratio);const blob=await new Promise(resolve=>output.toBlob(resolve,'image/jpeg',.94));if(!blob)throw Error('JPEG unavailable');const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=`TotoWrap-${String(screenIndex+1).padStart(2,'0')}.jpg`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
