@@ -80,3 +80,43 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 #app .hist-title { flex:0 1 auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 #app .hist-bet { flex:0 0 auto; }
 @media (max-width:480px) { #app .danger-label { font-size:8px; } #app .board-player-name { font-size:clamp(.82rem,3.3vw,1.04rem); } }
+
+/* 2026-11-30: mobile settings typography and roster layout.
+   Keep the name independent of the width of the action controls. */
+@media (max-width: 600px) {
+  #app .settings-subview .settings-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: 'name name' 'points points' 'active actions';
+    gap: 6px 8px;
+    padding: 10px;
+    margin-bottom: 8px;
+    align-items: center;
+  }
+  #app .settings-row .settings-name-input {
+    grid-area: name; width: 100%; min-width: 0; height: 44px;
+    box-sizing: border-box; font-size: 16px; line-height: 1.3;
+    font-weight: 600; padding: 8px 10px;
+  }
+  #app .settings-row .settings-points-input {
+    grid-area: points; width: 100%; height: 40px; box-sizing: border-box;
+    font-size: 16px; line-height: 1.3; padding: 6px 10px;
+  }
+  #app .settings-row .settings-active-control { grid-area: active; min-height: 48px; gap: 7px; }
+  #app .settings-row .settings-active-label { width: auto; font-size: 12px; letter-spacing: 0; }
+  #app .settings-row .settings-active-input:not(:checked) ~ .settings-active-label { font-size: 0; }
+  #app .settings-row .settings-active-input:not(:checked) ~ .settings-active-label::after { font-size: 12px; }
+  #app .settings-row .settings-actions { grid-area: actions; gap: 8px; justify-self: end; }
+  #app .settings-row :is(.settings-save,.settings-delete) { width: 48px; min-width: 48px; height: 48px; min-height: 48px; padding: 0; }
+  #app .settings-row .settings-save { font-size: 20px; font-weight: 700; }
+  #app .settings-row .settings-delete { font-size: 0; }
+  #app .settings-row .settings-delete::before { font-size: 24px; transform: translate(-50%,-50%); }
+  #app .settings-subview .btn { font-size: 14px; line-height: 1.3; min-height: 48px; white-space: normal; }
+  #app .settings-subnav .settings-subnav-btn { font-size: 13px; line-height: 1.25; }
+}
+@media (min-width: 360px) and (max-width: 600px) {
+  #app .settings-subview .settings-row {
+    grid-template-columns: 58px minmax(0,1fr) auto;
+    grid-template-areas: 'name name name' 'points active actions';
+  }
+}
