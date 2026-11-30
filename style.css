@@ -2113,10 +2113,10 @@ html.dark-mode .hdr-wrap-time.off {
 
 /* Final 19: touch controls, without overlapping invisible hit areas. */
 @media (pointer:coarse){
- #app :is(button,[role="button"],summary), dialog:not(.fw-studio) button {touch-action:manipulation;min-height:48px!important;}
- #app :is(button,[role="button"]):not(.nav-btn){min-width:48px;}
+ #app :is(button,[role="button"],summary), dialog:not(.fw-studio) button {touch-action:manipulation;}
+ #app .btn, dialog:not(.fw-studio) .btn {min-height:44px;}
  #app .settings-save,#app .settings-delete{width:48px;height:48px;flex-shrink:0;}
- #app .extra-rule-header button{min-height:48px!important;}
+ #app .extra-rule-header button{min-height:40px;}
 }
 .extra-rule-panel:not([hidden]){animation:extra-rule-enter .12s ease-out both;}
 .extra-rule-panel .card{transition-duration:.12s!important;transition-delay:0s!important;}
@@ -2126,7 +2126,7 @@ html.dark-mode .hdr-wrap-time.off {
 /* Final 21: mobile navigation fits all six labels without clipping. */
 @media(max-width:899px){
  #app > .nav {box-sizing:border-box;width:100%;min-width:0;gap:3px;padding:6px 6px;}
- #app > .nav .nav-btn {flex:1 1 0;min-width:0;min-height:48px;padding:6px 1px;white-space:nowrap;letter-spacing:0;font-size:clamp(10px,2.9vw,13px);}
+ #app > .nav .nav-btn {flex:1 1 0;min-width:0;min-height:32px;padding:6px 1px;white-space:nowrap;letter-spacing:0;font-size:clamp(10px,2.9vw,13px);}
  #app > .nav.nav-admin .nav-btn {font-size:clamp(9px,2.65vw,12px);}
  #app .stats-subnav,#app .settings-subnav {min-width:0;box-sizing:border-box;max-width:100%;}
  #app :is(.stats-subnav-btn,.settings-subnav-btn){min-width:0!important;white-space:normal;overflow-wrap:normal;letter-spacing:0;}

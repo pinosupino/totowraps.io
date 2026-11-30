@@ -2,7 +2,7 @@
    Loaded last to preserve the official light/dark palette. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 #app, #app * { min-width: 0; }
-#app button, #app input, #app select { font: inherit; }
+#app button, #app input, #app select { font-family: inherit; }
 #app button { max-width: 100%; }
 #app .sec, #app .standalone-scroll { overflow-wrap: break-word; }
 #app .card, #app .traffic-panel, #app .traffic-metric { max-width: 100%; }
@@ -111,7 +111,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #app .settings-row .settings-save { font-size: 20px; font-weight: 700; }
   #app .settings-row .settings-delete { font-size: 0; }
   #app .settings-row .settings-delete::before { font-size: 24px; transform: translate(-50%,-50%); }
-  #app .settings-subview .btn { font-size: 14px; line-height: 1.3; min-height: 48px; white-space: normal; }
+  #app .settings-subview .btn { font-size: 14px; line-height: 1.3; min-height: 44px; white-space: normal; }
   #app .settings-subnav .settings-subnav-btn { font-size: 13px; line-height: 1.25; }
 }
 @media (min-width: 360px) and (max-width: 600px) {
@@ -119,4 +119,25 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
     grid-template-columns: 58px minmax(0,1fr) auto;
     grid-template-areas: 'name name name' 'points active actions';
   }
+}
+
+/* Mobile sizing: component-specific controls, no universal button enlargement. */
+@media (max-width:899px) {
+ #app > .nav {gap:3px;padding:5px 6px;}
+ #app > .nav .nav-btn {min-height:32px; height:auto; padding:7px 1px; line-height:1.2; font-weight:700;}
+ #app > .nav.nav-admin .nav-btn {font-size:clamp(9px,2.7vw,12px);}
+ #app :is(.stats-subnav-btn,.settings-subnav-btn) {min-height:34px;padding:6px 3px;line-height:1.2;font-size:clamp(10px,2.9vw,13px);}
+ #app .board-player-name {overflow:visible;white-space:normal;flex-wrap:wrap;font-size:clamp(14px,3.8vw,18px);}
+ #app .board-player-name-text {white-space:normal;overflow:visible;overflow-wrap:anywhere;}
+ #app .hist-title {white-space:normal;overflow-wrap:anywhere;}
+ #app .hist-share-trigger {min-width:0;min-height:0;}
+ #app .derby-names div > :first-child {min-width:0;overflow-wrap:anywhere;}
+ #app .derby-names div > :last-child {flex-shrink:0;white-space:nowrap;}
+ #app :is(.btn,.extra-rule-header button) {white-space:normal;overflow-wrap:break-word;}
+ #app :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {max-width:100%;box-sizing:border-box;}
+ #app .settings-row :is(.settings-save,.settings-delete) {width:40px;min-width:40px;height:40px;min-height:40px;}
+ #app .settings-row .settings-active-control {min-height:40px;}
+ #app .settings-row .settings-actions {gap:8px;}
+ #app .settings-row .settings-name-input {font-size:16px;}
+ #app .settings-row .settings-points-input {font-size:16px;}
 }
