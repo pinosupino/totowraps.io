@@ -151,5 +151,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 #app .traffic-bar-cell .traffic-bar {flex-shrink:1;min-height:3px;}
 @media(max-width:600px){
  #app .traffic-bars {gap:2px;height:220px;}
- #app .traffic-bar-cell small,#app .traffic-bar-value {writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;min-height:0;padding:0;line-height:1.1;font-size:10px;flex-shrink:0;}
+ #app .traffic-bar-cell small,#app .traffic-bar-value {writing-mode:horizontal-tb;transform:none;white-space:nowrap;min-height:0;padding:0;line-height:1.2;font-size:clamp(7px,1.8vw,10px);flex-shrink:0;letter-spacing:-.04em;}
+}
+
+/* Keep the 14-day chart readable without rotating labels. */
+#app .traffic-panel {min-width:0;box-sizing:border-box;}
+#app .traffic-bar-cell small,#app .traffic-bar-value {writing-mode:horizontal-tb;transform:none;}
+@media(max-width:420px){
+ #app .traffic-panel {padding-inline:8px;}
+ #app .traffic-bars {gap:2px;}
+ #app .traffic-bar-cell small {font-size:clamp(6px,1.65vw,8px);letter-spacing:-.06em;}
 }
