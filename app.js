@@ -1547,7 +1547,7 @@ function renderFinalToday(){
  const archived=S.finalPodiumArchivedKey===finalPodiumKey();
  const board=getStandingsEntries();
  const podium=[2,1,3].map(rank=>{const rows=board.filter(r=>r.rank===rank);return rows.length?`<section data-rank="${rank}"><strong>${rank}</strong><b>${rows.map(r=>esc(r.player.name)).join('<br>')}</b><small>${rows[0].score} pts · ${rows[0].wins} W</small></section>`:'';}).join('');
- return `<div class="tab-page-frame"><div class="fw-today-finale">${archived?'':`<h1>THE FINAL PODIUM</h1><div class="fw-celebration-podium">${podium}</div>`}<button type="button" class="fw-celebration-launch" data-fw-today-launch><strong>TOTOWRAPPED</strong><small>YOUR GAME. YOUR STORY.</small></button>${!archived&&IS_ADMIN&&currentUser?'<button type="button" class="btn fw-archive-podium" data-fw-archive-podium>Archive Podium</button>':''}</div></div>`;
+ return `<div class="tab-page-frame"><div class="fw-today-finale">${archived?'':`<h1>THE FINAL PODIUM</h1><div class="fw-celebration-podium">${podium}</div>`}<button type="button" class="fw-celebration-launch" data-fw-today-launch aria-label="Discover your Wrapped"><img class="fw-wrapped-logo" src="imgs/totowrapped-logo.webp" alt="Toto Wrapped" width="1522" height="724"><small>YOUR GAME. YOUR STORY.</small><span class="fw-wrapped-cta">Discover your Wrapped <span class="fw-wrapped-arrow" aria-hidden="true">→</span></span></button>${!archived&&IS_ADMIN&&currentUser?'<button type="button" class="btn fw-archive-podium" data-fw-archive-podium>Archive Podium</button>':''}</div></div>`;
 }
 document.addEventListener('click',async e=>{
  const btn=e.target.closest('[data-fw-archive-podium]');

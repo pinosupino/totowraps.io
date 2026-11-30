@@ -847,10 +847,22 @@
       if(podium.closest('.sec.on'))try{if(localStorage.getItem('tw-final-podium-seen')!==key){podium.classList.add('fw-podium-reveal');localStorage.setItem('tw-final-podium-seen',key);}}catch{}
     }
   }
-  document.addEventListener('click',event=>{if(event.target.closest('[data-fw-today-launch]'))openRecap();});
+  let wrappedOpening=false;
+  const wrappedSeen=new Set();
+  function wrappedKey(){return 'tw-wrapped-seen-'+(state?.productionDays||'')+'-'+(state?.days||[]).map(d=>d.date+'|'+d.wrapTime).join(';');}
+  function wrappedWasSeen(){const key=wrappedKey();try{return wrappedSeen.has(key)||localStorage.getItem('tw-wrapped-seen')===key;}catch{return wrappedSeen.has(key);}}
+  function markWrappedSeen(){const key=wrappedKey();wrappedSeen.add(key);try{localStorage.setItem('tw-wrapped-seen',key);}catch{}}
+  function prepareWrappedLaunch(){const button=document.querySelector('[data-fw-today-launch]');if(!button||!state?.recapReady)return;if(!wrappedWasSeen())button.classList.add('fw-wrapped-intro');if(wrappedOpening){button.disabled=true;button.setAttribute('aria-busy','true');}}
+  document.addEventListener('animationstart',event=>{if(event.animationName==='fw-wrapped-intro'&&event.target.matches('[data-fw-today-launch]'))markWrappedSeen();});
+  document.addEventListener('click',async event=>{
+    const button=event.target.closest('[data-fw-today-launch]');if(!button||wrappedOpening||recap||!state?.recapReady)return;
+    wrappedOpening=true;markWrappedSeen();button.classList.remove('fw-wrapped-intro');button.disabled=true;button.setAttribute('aria-busy','true');
+    try{await openRecap();}catch(error){console.error('TotoWrapped opening failed',error);}finally{wrappedOpening=false;document.querySelectorAll('[data-fw-today-launch]').forEach(el=>{el.disabled=false;el.removeAttribute('aria-busy');});}
+  });
   function receiveState() {
     state = window.__TOTOWRAP_RECAP_STATE__;
     showEntry();
+    prepareWrappedLaunch();
   }
   window.addEventListener('totowrap-recap-state-ready', receiveState);
   window.addEventListener('totowrap-open-final-recap', openRecap);

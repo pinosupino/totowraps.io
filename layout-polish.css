@@ -162,3 +162,18 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  #app .traffic-bars {gap:2px;}
  #app .traffic-bar-cell small {font-size:clamp(6px,1.65vw,8px);letter-spacing:-.06em;}
 }
+
+/* Final TODAY: transparent TotoWrapped launch pill */
+.fw-today-finale .fw-celebration-launch[data-fw-today-launch]{appearance:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:min(100%,440px);max-width:100%;box-sizing:border-box;padding:20px clamp(22px,6vw,42px);border:1px solid #20212430;border-radius:999px;background:transparent!important;box-shadow:none!important;color:#173b33;font-family:inherit;text-align:center;cursor:pointer;transition:transform .22s ease,border-color .22s ease;touch-action:manipulation;}
+html.dark-mode .fw-today-finale .fw-celebration-launch[data-fw-today-launch]{border-color:#ffffff38;color:#f3d98b;}
+.fw-wrapped-logo{display:block;width:min(100%,300px);height:auto;object-fit:contain;pointer-events:none;}
+.fw-today-finale .fw-celebration-launch small{color:inherit;font-size:clamp(9px,2.7vw,12px);letter-spacing:.1em;opacity:.8;}
+.fw-wrapped-cta{display:inline-flex;align-items:center;justify-content:center;gap:7px;font-size:clamp(12px,3.5vw,15px);font-weight:750;line-height:1.4;}
+.fw-wrapped-arrow{display:inline-block;transition:transform .22s ease;}
+.fw-today-finale .fw-celebration-launch:focus-visible{outline:2px solid currentColor;outline-offset:4px;}
+@media(hover:hover) and (pointer:fine){.fw-today-finale .fw-celebration-launch:not(:disabled):hover{transform:scale(1.04);border-color:currentColor;}.fw-celebration-launch:hover .fw-wrapped-arrow{transform:translateX(4px);}}
+.fw-today-finale .fw-celebration-launch:not(:disabled):active{transform:scale(.97);}
+.fw-today-finale .fw-celebration-launch[aria-busy=true]{cursor:progress;opacity:.75;}
+.sec.on .fw-celebration-launch.fw-wrapped-intro{animation:fw-wrapped-intro 2.4s ease both;}
+@keyframes fw-wrapped-intro{0%{opacity:0;scale:.96}20%{opacity:1;scale:1}37%{scale:1.025}53%{scale:1}70%{scale:1.025}86%,100%{scale:1}}
+@media(prefers-reduced-motion:reduce){.sec.on .fw-celebration-launch.fw-wrapped-intro{animation:none}.fw-today-finale .fw-celebration-launch,.fw-wrapped-arrow{transition:none!important;transform:none!important;}}
