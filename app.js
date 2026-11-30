@@ -10868,19 +10868,22 @@ function derbyEditable(day){return !!(day&&!day.wrapTime&&(day.unit||'main')==='
 function derbyOtherRules(d){return d.crazyDay?.enabled||chainedPairs(d).length||isStealTheDay(d)||isCrownDay(d)||bossConfig(d);}
 function derbyMakeTeams(mode,names){
  const roster=[...names], yellow=[],green=[];
- if(mode==='balanced'){
+ if(mode==='balanced'||mode==='topbottom'){
   const rank=new Map(getStandingsEntries().map((e,i)=>[nameKey(e.player.name),i]));
   roster.sort((a,b)=>(rank.get(nameKey(a))??Infinity)-(rank.get(nameKey(b))??Infinity)||a.localeCompare(b));
   // Snake allocation distributes adjacent ranking positions between teams.
   const flip=Math.random()<.5;
-  roster.forEach((n,i)=>(((i%4===0||i%4===3)!==flip)?yellow:green).push(n));
+  if(mode==='topbottom'){
+   const half=Math.ceil(roster.length/2);
+   roster.forEach((n,i)=>(((i<half)!==flip)?yellow:green).push(n));
+  }else roster.forEach((n,i)=>(((i%4===0||i%4===3)!==flip)?yellow:green).push(n));
  }else{
   for(let i=roster.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[roster[i],roster[j]]=[roster[j],roster[i]];}
   const half=Math.ceil(roster.length/2);yellow.push(...roster.slice(0,half));green.push(...roster.slice(half));
  }
  return {enabled:true,yellow:yellow.sort((a,b)=>a.localeCompare(b)),green:green.sort((a,b)=>a.localeCompare(b))};
 }
-function derbySettings(day){const on=isDerby(day),editable=derbyEditable(day);return `<div class="card"><div class="card-lbl">TotoDerby · ${on?'ON':'OFF'}</div><p class="mono dim">Two teams. One wrap. Shared victory. +1 closest / +2 exact. Unique minutes only.</p><div class="derby-setup-actions"><button class="btn btn-p" data-derby-action="draw" ${editable?'':'disabled'}>${on?'Redraw Teams':'Random Draw'}</button><button class="btn btn-s" data-derby-action="balanced" ${editable?'':'disabled'}>Balanced Draw</button><button class="btn btn-s" data-derby-action="edit" ${editable?'':'disabled'}>${on?'Edit Teams':'Manual Selection'}</button>${on?`<button class="btn btn-s" data-derby-action="off" ${editable?'':'disabled'}>Turn Off</button>`:''}</div>${!editable?'<p class="mono dim">Team editing is locked once betting begins.</p>':''}${on?derbyRecap(day):''}</div>`;}
+function derbySettings(day){const on=isDerby(day),editable=derbyEditable(day);return `<div class="card"><div class="card-lbl">TotoDerby · ${on?'ON':'OFF'}</div><p class="mono dim">Two teams. One wrap. Shared victory. +1 closest / +2 exact. Unique minutes only.</p><div class="derby-setup-actions"><button class="btn btn-p" data-derby-action="draw" ${editable?'':'disabled'}>${on?'Redraw Teams':'Random Draw'}</button><button class="btn btn-s" data-derby-action="balanced" ${editable?'':'disabled'}>Balanced Draw</button><button class="btn btn-s" data-derby-action="topbottom" ${editable?'':'disabled'}>Top vs Bottom</button><button class="btn btn-s" data-derby-action="edit" ${editable?'':'disabled'}>${on?'Edit Teams':'Manual Selection'}</button>${on?`<button class="btn btn-s" data-derby-action="off" ${editable?'':'disabled'}>Turn Off</button>`:''}</div>${!editable?'<p class="mono dim">Team editing is locked once betting begins.</p>':''}${on?derbyRecap(day):''}</div>`;}
 function derbyOpenEditor(day){
  const names=chainedRoster();if(names.length<2){toast('At least two players required','err');return;}
  const original=JSON.stringify(day.totoDerby||null), date=day.date;
@@ -10896,7 +10899,7 @@ function derbyOpenEditor(day){
  busy=true;paint();const previous=cloneState();d.totoDerby={enabled:true,yellow:[...draft.yellow],green:[...draft.green]};try{if(!await saveS()){restoreAfterFailedSave(previous);return;}render();}finally{close();}
  });dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});paint();dialog.showModal();
 }
-function bindDerby(){if(document.body.dataset.derbyBound)return;document.body.dataset.derbyBound='1';document.addEventListener('click',async e=>{const b=e.target.closest('[data-derby-action]');if(!b||!IS_ADMIN)return;const d=S.today;if(!d)return;const action=b.dataset.derbyAction;if(action==='export'){derbyExport(d,false);return;}if(!derbyEditable(d))return;if(!['draw','balanced','edit','off'].includes(action))return;if(action!=='off'&&derbyOtherRules(d)){toast('Turn off other Extra Rules first','err');return;}if(action==='edit'){derbyOpenEditor(d);return;}const previous=cloneState();if(action==='off')delete d.totoDerby;else{const names=chainedRoster();if(names.length<2){toast('At least two players required','err');return;}d.totoDerby=derbyMakeTeams(action==='balanced'?'balanced':'random',names);}if(!await saveS()){restoreAfterFailedSave(previous);return;}render();});}
+function bindDerby(){if(document.body.dataset.derbyBound)return;document.body.dataset.derbyBound='1';document.addEventListener('click',async e=>{const b=e.target.closest('[data-derby-action]');if(!b||!IS_ADMIN)return;const d=S.today;if(!d)return;const action=b.dataset.derbyAction;if(action==='export'){derbyExport(d,false);return;}if(!derbyEditable(d))return;if(!['draw','balanced','topbottom','edit','off'].includes(action))return;if(action!=='off'&&derbyOtherRules(d)){toast('Turn off other Extra Rules first','err');return;}if(action==='edit'){derbyOpenEditor(d);return;}const previous=cloneState();if(action==='off')delete d.totoDerby;else{const names=chainedRoster();if(names.length<2){toast('At least two players required','err');return;}d.totoDerby=derbyMakeTeams(action==='draw'?'random':action,names);}if(!await saveS()){restoreAfterFailedSave(previous);return;}render();});}
 async function derbyExport(day,final){
  if(!isDerby(day))return;
  const teams=day.totoDerby,wins=final?derbyWinningTeams(day):[], guesses=new Map((day.guesses||[]).filter(g=>g.time).map(g=>[nameKey(g.name),g]));

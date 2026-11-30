@@ -45,8 +45,8 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 #app .traffic-metric, #app .traffic-panel { padding: clamp(12px,3.5vw,18px); }
 #app .traffic-metric span, #app .traffic-metric small { overflow-wrap: anywhere; line-height: 1.35; }
 #app .traffic-metric strong { font-size: clamp(1.45rem,5.4vw,3rem); line-height: 1.15; overflow-wrap: anywhere; }
-#app .traffic-bars { overflow-x: auto; overflow-y: hidden; gap: 5px; padding: 8px 3px 3px; scrollbar-width: thin; }
-#app .traffic-bar-cell { flex: 1 0 25px; min-width: 25px; }
+#app .traffic-bars { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(0,1fr); gap:3px; padding:8px 0 3px; min-width:0; width:100%; box-sizing:border-box; overflow:visible; }
+#app .traffic-bar-cell { min-width:0; width:100%; gap:4px; }
 #app .traffic-bar-value { font-size: 10px; line-height: 1.25; }
 #app .traffic-bar-cell small { font-size: 9px; line-height: 1.2; }
 
@@ -65,7 +65,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #app .board-row { grid-template-columns: 20px minmax(0,1fr) 45px 43px; column-gap: 4px; }
   #app .board-player-wins { font-size: .57rem; }
   #app .board-player-points { font-size: 1.05rem; }
-  #app .traffic-bar-cell { flex-basis: 28px; }
+
   #app .compact-preview-head, #app .compact-preview-row { column-gap: 4px; }
 }
 
@@ -111,7 +111,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   #app .settings-row .settings-save { font-size: 20px; font-weight: 700; }
   #app .settings-row .settings-delete { font-size: 0; }
   #app .settings-row .settings-delete::before { font-size: 24px; transform: translate(-50%,-50%); }
-  #app .settings-subview .btn { font-size: 14px; line-height: 1.3; min-height: 44px; white-space: normal; }
+  #app .settings-subview:not(:has(.extra-rule-header)) .btn { font-size: 14px; line-height: 1.3; min-height: 44px; white-space: normal; }
   #app .settings-subnav .settings-subnav-btn { font-size: 13px; line-height: 1.25; }
 }
 @media (min-width: 360px) and (max-width: 600px) {
@@ -133,11 +133,23 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
  #app .hist-share-trigger {min-width:0;min-height:0;}
  #app .derby-names div > :first-child {min-width:0;overflow-wrap:anywhere;}
  #app .derby-names div > :last-child {flex-shrink:0;white-space:nowrap;}
- #app :is(.btn,.extra-rule-header button) {white-space:normal;overflow-wrap:break-word;}
+ #app .btn {white-space:normal;overflow-wrap:break-word;}
  #app :is(input:not([type=checkbox]):not([type=radio]),select,textarea) {max-width:100%;box-sizing:border-box;}
  #app .settings-row :is(.settings-save,.settings-delete) {width:40px;min-width:40px;height:40px;min-height:40px;}
  #app .settings-row .settings-active-control {min-height:40px;}
  #app .settings-row .settings-actions {gap:8px;}
  #app .settings-row .settings-name-input {font-size:16px;}
  #app .settings-row .settings-points-input {font-size:16px;}
+}
+
+/* Component-local Extra Rules and traffic sizing. */
+#app .extra-rule-header {display:grid;grid-template-columns:minmax(0,1fr) 54px;gap:8px;align-items:center;}
+#app .extra-rule-header [data-extra-open] {min-height:0; width:100%; padding:10px 12px; line-height:1.25; font-size:.9rem; white-space:normal; overflow-wrap:normal;}
+#app .extra-rule-header .extra-status {box-sizing:border-box;width:54px;min-height:0;padding:7px 0;text-align:center;line-height:1.2;font-size:.72rem;white-space:nowrap;}
+#app .extra-rule-panel .btn {min-height:0;}
+#app .extra-rule-panel .derby-setup-actions>.btn {min-height:40px;flex:1 1 120px;}
+#app .traffic-bar-cell .traffic-bar {flex-shrink:1;min-height:3px;}
+@media(max-width:600px){
+ #app .traffic-bars {gap:2px;height:220px;}
+ #app .traffic-bar-cell small,#app .traffic-bar-value {writing-mode:vertical-rl;transform:rotate(180deg);white-space:nowrap;min-height:0;padding:0;line-height:1.1;font-size:10px;flex-shrink:0;}
 }
