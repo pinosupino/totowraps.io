@@ -1564,7 +1564,7 @@ function recapModeDetails(name, entries) {
  for(const d of entries){
   const winners=name==='First Take of the Day'?ftoWinners(d):(d.noWinner?[]:(d.winners|| (d.winner?[{name:d.winner}]:[])).map(w=>w.name));
   const ps=d.penalties||[];
-  if(name==='First Take of the Day'){points+=winners.length;for(const n of winners){add(totals,n);if((d.bets||[]).some(b=>b.name===n&&ftoBetTime(b.time).slice(0,5)===d.result.slice(0,5)))exact++;}}
+  if(name==='First Take of the Day'){points+=winners.length*ftoWinPoints(d);for(const n of winners){add(totals,n);if((d.bets||[]).some(b=>b.name===n&&ftoBetTime(b.time).slice(0,5)===d.result.slice(0,5)))exact++;}}
   else if(name==='Steal the Day'){for(const p of ps.filter(p=>p.reason==='steal-the-day')){points+=Math.abs(p.points);add(victims,p.name,Math.abs(p.points));}for(const n of winners)add(totals,n);}
   else if(name==='Crown'){add(holders,d.crownDay?.holder);for(const p of ps.filter(p=>p.reason==='crown-day-bonus'))points+=Number(p.points)||0;}
   else if(name==='Chained Together'){for(const pair of chainedPairs(d)){pairCount++;if(pair.every(n=>didPlayerWinDay(n,d))){const v=2*(Number(d.points)||0);points+=v;const label=[...pair].sort().join(' & ');winningPairs.add(label);add(pairs,label,v);}}}
@@ -1578,10 +1578,10 @@ function compareRecapStandings(a,b){return b.score-a.score||b.wins-a.wins||Strin
 function recapLeadHistory(days){
  const rows=getSortedPlayerRoster().map(p=>({name:p.name,score:0,wins:0})), byName=new Map(rows.map(r=>[r.name,r]));
  const events=[], changes=[], daily=new Map();let previous=null;
- for(const [date,g] of Object.entries(ftoStore()))if(g.result)events.push({date,time:g.result,fto:ftoWinners(g)});
+ for(const [date,g] of Object.entries(ftoStore()))if(g.result)events.push({date,time:g.result,fto:ftoWinners(g),game:g});
  days.forEach((d,i)=>events.push({date:displayToISO(d.date),time:d.wrapTime,day:d,index:i}));
  events.sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time));
- for(const e of events){if(e.fto){for(const n of e.fto){const r=byName.get(n);if(r){r.score++;r.wins++;}}}else{const d=e.day;for(const n of (d.noWinner?[]:(d.winners||(d.winner?[{name:d.winner}]:[])).map(w=>w.name))){const r=byName.get(n);if(r){r.score+=Number(d.points)||0;r.wins++;}}for(const p of [...(d.penalties||[]),...(d.stealNoBetPenalties||[])]){const r=byName.get(p.name);if(r)r.score+=Number(p.points)||0;}}
+ for(const e of events){if(e.fto){for(const n of e.fto){const r=byName.get(n);if(r){r.score+=ftoWinPoints(e.game);r.wins++;}}for(const p of ftoPenalties(e.game)){const r=byName.get(p.name);if(r)r.score+=Number(p.points)||0;}}else{const d=e.day;for(const n of (d.noWinner?[]:(d.winners||(d.winner?[{name:d.winner}]:[])).map(w=>w.name))){const r=byName.get(n);if(r){r.score+=Number(d.points)||0;r.wins++;}}for(const p of [...(d.penalties||[]),...(d.stealNoBetPenalties||[])]){const r=byName.get(p.name);if(r)r.score+=Number(p.points)||0;}}
  const sorted=[...rows].sort(compareRecapStandings);const prior=byName.get(previous);const leader=prior&&sorted[0]?.score===prior.score&&sorted[0]?.wins===prior.wins?prior:sorted[0];if(!leader||leader.score<=0)continue;if(previous&&previous!==leader.name)changes.push({dayIndex:[...new Set(days.map(d=>displayToISO(d.date)))].indexOf(e.date)+1,date:e.date,from:previous,to:leader.name});previous=leader.name;daily.set(e.date,leader.name);
  }
  const totals=new Map(), streaks=new Map();let last=null,run=0;for(const [,name] of [...daily].sort(([a],[b])=>a.localeCompare(b))){totals.set(name,(totals.get(name)||0)+1);run=name===last?run+1:1;streaks.set(name,Math.max(streaks.get(name)||0,run));last=name;}
@@ -1591,7 +1591,7 @@ function recapLeadHistory(days){
 function publishRecapState(){
  const days=getHistoryEntries().filter(d=>d.wrapTime);
  const modes=[['First Take of the Day',Object.values(ftoStore()).filter(g=>g.result),'Double the predictions. Double the anxiety.'],['Steal the Day',days.filter(isStealTheDay),'Crime does pay.'],['Crown',days.filter(isCrownDay),'A very unstable monarchy.'],['Chained Together',days.filter(d=>chainedPairs(d).length),'Shared ambitions. Shared consequences.'],['TotoDerby',days.filter(isDerby),'Friendship is temporary.'],['Fight the Boss',days.filter(bossConfig),'Management was not amused.'],['Crazy Day',days.filter(getCrazyDayConfig),'Normality was never an option.']];
- window.__TOTOWRAP_RECAP_STATE__={...cloneState(),days,recapReady:finalWrapReady(),recapAdmin:IS_ADMIN&&!!currentUser,productionDays:DISPLAY_TOTAL_DAYS,recapBoard:getStandingsEntries().map(e=>({name:e.player.name,score:e.score,wins:e.wins,rank:e.rank})),recapNear:getNearMissLeaderboard().rows,recapModes:modes.filter(m=>m[1].length).map(([name,entries,copy])=>({name,count:entries.length,copy,details:recapModeDetails(name,entries)})),recapLeadership:recapLeadHistory(days),recapFTO:Object.entries(ftoStore()).filter(([k,g])=>g.result).map(([date,g])=>({date,winners:ftoWinners(g)}))};
+ window.__TOTOWRAP_RECAP_STATE__={...cloneState(),days,recapReady:finalWrapReady(),recapAdmin:IS_ADMIN&&!!currentUser,productionDays:DISPLAY_TOTAL_DAYS,recapBoard:getStandingsEntries().map(e=>({name:e.player.name,score:e.score,wins:e.wins,rank:e.rank})),recapNear:getNearMissLeaderboard().rows,recapModes:modes.filter(m=>m[1].length).map(([name,entries,copy])=>({name,count:entries.length,copy,details:recapModeDetails(name,entries)})),recapLeadership:recapLeadHistory(days),recapFTO:Object.entries(ftoStore()).filter(([k,g])=>g.result).map(([date,g])=>({date,winners:ftoWinners(g),points:ftoWinPoints(g),penalties:ftoPenalties(g)}))};
  window.dispatchEvent(new CustomEvent('totowrap-recap-state-ready'));
 }
 
@@ -3950,7 +3950,7 @@ function getShareResultInfo(day, dayNumber=null) {
   const fto = firstTake?.result && isValidHMS(firstTake.result) ? {
     name: firstTakeWinners.length ? formatNames(firstTakeWinners) : 'No Winner',
     time: ftoFormatTime(firstTake.result),
-    points: firstTakeWinners.length ? (firstTakeWinners.length > 1 ? '+1 point each' : '+1 point') : '0 points'
+    points: firstTakeWinners.length ? ('+'+ftoWinPoints(firstTake)+' point'+(ftoWinPoints(firstTake)>1?'s':'')+(firstTakeWinners.length>1?' each':'')) : '0 points'
   } : null;
   return {
     fto,
@@ -4290,7 +4290,7 @@ function renderActiveTodayRows(t, sg, out, slices, fto=false) {
 
 	        ${!fto && !isOut && IS_ADMIN && S.today && !S.today.wrapTime
           ? `<button class="badge b-in current-bet-edit-action" id="st-${playerId}" type="button" data-current-bet-player="${esc(g.name)}" aria-label="Edit ${esc(g.name)} bet">IN</button>`
-          : `<div class="badge ${fto && t.wrapTime ? (activeNames.has(g.name)?'b-win':'b-out') : isOut ? 'b-out' : 'b-in'}" id="st-${playerId}">${fto && t.wrapTime ? (activeNames.has(g.name)?'+1 PT':'OUT') : isOut ? 'OUT' : 'IN'}</div>`}
+          : `<div class="badge ${fto && t.wrapTime ? (activeNames.has(g.name)?'b-win':'b-out') : isOut ? 'b-out' : 'b-in'}" id="st-${playerId}">${fto && t.wrapTime ? ftoScoreLabel(t.ftoGame,g.name) : isOut ? 'OUT' : 'IN'}</div>`}
       ` : !fto && IS_ADMIN && S.today && !S.today.wrapTime
         ? `<button class="badge b-missing missing-bet-action" type="button" data-current-bet-player="${esc(g.name)}">${CUSTOM_UI_TEXT.forgotBet}</button>`
         : `<div class="badge b-missing">${CUSTOM_UI_TEXT.forgotBet}</div>`}
@@ -5447,9 +5447,24 @@ function ftoBetTime(value) {
   if (!isValidHMS(normalized)) return normalized;
   return normalized.slice(0,5)+':00';
 }
-function ftoPointsFor(name) {
-  return Object.values(ftoStore()).reduce((n,g)=>n+(ftoWinners(g).some(w=>nameKey(w)===nameKey(name))?1:0),0);
+function ftoWinPoints(g) { return g?.stealTheDay?.enabled ? 2 : 1; }
+function ftoPenalties(g) { return [...(g?.stealNoBetPenalties||[]), ...(g?.penalties||[])]; }
+function ftoDelta(g,name) { return (ftoWinners(g).some(w=>nameKey(w)===nameKey(name))?ftoWinPoints(g):0)+ftoPenalties(g).filter(p=>nameKey(p.name)===nameKey(name)).reduce((n,p)=>n+Number(p.points||0),0); }
+function ftoPointsFor(name) { return Object.values(ftoStore()).reduce((n,g)=>n+ftoDelta(g,name),0); }
+function ftoWinsFor(name) { return Object.values(ftoStore()).filter(g=>ftoWinners(g).some(w=>nameKey(w)===nameKey(name))).length; }
+function ftoStealActive(g) { return g?.stealTheDay?.enabled===true || (!g?.result && isStealTheDay(S.today)); }
+function ftoStealSnapshot(g,bets) {
+  const enabled=ftoStealActive(g);
+  const keys=new Set(bets.map(b=>nameKey(b.name)));
+  return {...g,bets,stealTheDay:enabled?{enabled:true}:null,stealNoBetPenalties:enabled?(S.playerRoster||[]).filter(p=>p.active!==false&&p.name&&!keys.has(nameKey(p.name))).map(p=>({name:p.name,points:-1,reason:'steal-no-bet'})):[]};
 }
+function ftoComplete(g,result,date) {
+  const next=ftoStealSnapshot(g,g.bets||[]); next.result=result;
+  next.penalties=next.stealTheDay?stealDayVictims(next.bets,ftoWinners(next),{date},result):[];
+  return next;
+}
+function ftoScoreLabel(g,name) { const n=ftoDelta(g,name); return n>0?'+'+n+' PT':n<0?'−'+Math.abs(n)+' PT':'OUT'; }
+
 function ftoClosed(game, date) {
   if (!game) return false;
   if (game.result) return true;
@@ -5465,7 +5480,7 @@ function ftoRows(game) {
     const territory=territories.find(t=>t.names.some(n=>nameKey(n)===nameKey(b.name)));
     const range=territory?`${ftoRangeLabel(territory.start)} – ${ftoRangeLabel(territory.end)}`:'';
     const won=game.result && winners.has(nameKey(b.name));
-    return `<div class="row today-live-bet-row fto-bet-row${won?' fto-winning-row':''}"><div class="row-name row-name-stack fto-bet-name"><strong>${esc(b.name)}</strong>${range?`<span class="fto-bet-range">${esc(range)}</span>`:''}</div><span class="row-time fto-bet-time">${esc(ftoBetTime(b.time))}</span>${game.result?`<span class="fto-result">${won?'+1 PT':''}</span>`:''}</div>`;
+    return `<div class="row today-live-bet-row fto-bet-row${won?' fto-winning-row':''}"><div class="row-name row-name-stack fto-bet-name"><strong>${esc(b.name)}</strong>${range?`<span class="fto-bet-range">${esc(range)}</span>`:''}</div><span class="row-time fto-bet-time">${esc(ftoBetTime(b.time))}</span>${game.result?`<span class="fto-result">${ftoDelta(game,b.name)?ftoScoreLabel(game,b.name):''}</span>`:''}</div>`;
   }).join('');
 }
 function renderFTOSettings(date=ftoDate()) {
@@ -5518,7 +5533,7 @@ function ftoLiveModel(g,date) {
   const guesses=(g.bets||[]).map(b=>({name:b.name,time:ftoBetTime(b.time).slice(0,5)}));
   const keys=new Set(guesses.map(b=>nameKey(b.name)));
   for(const p of S.playerRoster||[]) if(p.active!==false && p.name && !keys.has(nameKey(p.name))) guesses.push({name:p.name,time:null});
-  return {date,guesses,wrapTime:g.result||null};
+  return {date,guesses,wrapTime:g.result||null,ftoGame:g};
 }
 function ftoLiveRows(g,date) {
   const t=ftoLiveModel(g,date), cur=g.result?toSec(g.result):nowSec();
@@ -5815,8 +5830,9 @@ document.addEventListener('click',async event=>{
   const value=nowButton?.dataset.ftoValue||document.getElementById('admin-fto-result-input')?.value;
   const normalized=ftoFormatTime(value);
   if(!isValidHMS(normalized)) return toast('Enter a valid HH:MM:SS time','err');
-  if(!confirm(`Confirm first take at ${normalized}? This awards 1 point to the winner(s).`)) return;
-  store[date]={...game,result:normalized};
+  if(!confirm(`Confirm first take at ${normalized}? This awards ${ftoStealActive(game)?2:1} point(s) to each winner${ftoStealActive(game)?" and applies Steal the Day penalties":""}.`)) return;
+  if(ftoStealActive(game)&&game.bets.length<3) return toast("Steal the Day requires at least 3 valid bets.","err");
+  store[date]=ftoComplete(game,normalized,date);
   closeAdminDialog();
   if(await saveS()) render();
 });
@@ -5883,7 +5899,8 @@ document.addEventListener('click',async event=>{
     document.getElementById('fto-confirm-preview')?.addEventListener('click',async()=>{
       const latest=ftoGame(date);
       if(!IS_ADMIN||!currentUser||date!==ftoDate()||!latest||latest.result) return;
-      ftoStore()[date]={...latest,bets:parsed,territoryMode:"current"};
+      if(ftoStealActive(latest)&&parsed.length<3) return toast("Steal the Day requires at least 3 valid bets.","err");
+      ftoStore()[date]={...ftoStealSnapshot(latest,parsed),territoryMode:"current"};
       closeAdminDialog();
       if(await saveS()) render();
     });
@@ -5894,8 +5911,10 @@ document.addEventListener('click',async event=>{
     if(!isValidHMS(value)) return toast('Enter a valid first take time','err');
     if(!ftoClosed(game,date)) return toast('Wait until betting closes','err');
     if(!game.bets?.length) return toast('Import predictions first','err');
-    if(!confirm(`Confirm first take at ${value}? This awards 1 point to each closest prediction.`)) return;
-    store[date]={...game,result:value};
+    if(!confirm(`Confirm first take at ${value}? This awards ${ftoStealActive(game)?2:1} point(s) to each winner${ftoStealActive(game)?" and applies Steal the Day penalties":""}.`)) return;
+    if(game.result) return;
+    if(ftoStealActive(game)&&game.bets.length<3) return toast("Steal the Day requires at least 3 valid bets.","err");
+    store[date]=ftoComplete(game,value,date);
   } else return;
   if(await saveS()) render();
 });
@@ -5904,7 +5923,7 @@ function getStandingsEntries() {
   const standingsPlayers = getSortedPlayerRoster().map(player => ({
     player,
     score: (Number(S.scores[player.name]) || 0) + ftoPointsFor(player.name),
-    wins: getBoardPlayerStats(player.name).wins + ftoPointsFor(player.name)
+    wins: getBoardPlayerStats(player.name).wins + ftoWinsFor(player.name)
   })).sort((a, b) => {
     return compareRecapStandings({...a,name:a.player.name},{...b,name:b.player.name});
   });
@@ -6029,7 +6048,7 @@ function renderBoard(view='list') {
   const toolbar = '';
   const standingsRows = getStandingsEntries().map((entry, i)=>{
   const { player: p, score, wins, rank } = entry;
-  const ftoWins=ftoPointsFor(p.name);
+  const ftoWins=ftoWinsFor(p.name);
   const openKey = `${i}:${p.name}`;
   const isOpen = _openBoardPlayer === openKey;
   const medalRankClass = [1, 2, 3].includes(rank) ? ` board-rank-${rank}` : '';
@@ -9372,7 +9391,7 @@ function renderHistory() {
             ${rangeText ? `<div class="row-boundary">${esc(rangeText)}</div>` : ''}
           </div>
           <div class="row-time">${esc(ftoBetTime(bet.time))}</div>
-          <div class="badge ${winner ? 'b-win' : 'b-out'}">${winner ? '+1' : '—'}</div>
+          <div class="badge ${winner ? 'b-win' : 'b-out'}">${ftoDelta(game,bet.name)?ftoScoreLabel(game,bet.name):'—'}</div>
         </div>`;
       }).join('');
       const html = `<div class="card hist-row hist-row-fto" data-history-row data-history-date="${esc(date)}" data-history-fto="true">
@@ -9384,7 +9403,7 @@ function renderHistory() {
           </div>
           <div class="hist-meta">
             <span class="accent mono hist-wrap-time">${esc(ftoFormatTime(game.result))}</span>
-            <span class="dim mono hist-points">+${winners.length ? 1 : 0}pt</span>
+            <span class="dim mono hist-points">+${winners.length ? ftoWinPoints(game) : 0}pt</span>
             <span class="hist-arrow">▶</span>
           </div>
         </div>
@@ -9511,14 +9530,14 @@ function bindBossSettings() {
 let _stealDayPanelOpen = false;
 function renderStealDaySetupCard(day=S.today) {
   const enabled = isStealTheDay(day);
-  const editable = !!(day && (day.unit || 'main') === 'main' && !day.wrapTime && !(day.guesses||[]).some(g => g.time));
+  const editable = !!(day && (day.unit || 'main') === 'main' && !day.wrapTime && !(day.guesses||[]).some(g => g.time) && !ftoGame()?.bets?.length);
   return `<div class="card steal-day-card${_stealDayPanelOpen?' expanded':''}">
     <div class="crazy-day-top"><div class="crazy-day-title">
       <strong>Steal the Day · ${enabled?'ON':'OFF'}</strong>
       <span>Shared bets allowed. Each winner gets +2; N winners steal from N bets on each side (spillover at the edges).</span>
     </div><button class="crazy-day-toggle" id="steal-day-expand" type="button" aria-label="Configure Steal the Day" aria-expanded="${_stealDayPanelOpen}"></button></div>
     <div class="steal-day-options" ${_stealDayPanelOpen?'':'hidden'}>
-      <p class="mono dim">One unique time per player. At least three valid bets. No shared times.</p>
+      <p class="mono dim">One prediction per player. At least three valid bets per round. Shared times allowed. Applies to FTO when enabled.</p>
       <p class="mono dim">Regular or exact winner: +2 points. Two nearest players: −1 each. Negative scores are allowed. No other points are awarded.</p>
       <p class="mono dim">If the winner is first or last, the next two bets on that side lose one point each.</p>
       ${!editable?'<p class="mono dim">Settings lock when bets are confirmed. Select an unplayed Main Unit.</p>':''}
@@ -9541,7 +9560,7 @@ function bindStealDaySettings() {
     }
     if (button.id !== 'steal-day-switch') return;
     const day = S.today;
-    if (!day || day.wrapTime || (day.guesses||[]).some(g => g.time) || (day.unit||'main')!=='main') return;
+    if (!day || day.wrapTime || (day.guesses||[]).some(g => g.time) || ftoGame()?.bets?.length || (day.unit||'main')!=='main') return;
     if (!isStealTheDay(day) && (isDerby(day) || day.crazyDay?.enabled || chainedPairs(day).length || isCrownDay(day))) {
       toast('Turn off Crazy Day and Chained Together before activating Steal the Day', 'err');return;
     }
@@ -9587,7 +9606,7 @@ function bindCrownDaySettings() {
     }
     if (button.id !== 'crown-day-switch') return;
     const day = S.today;
-    if (!day || day.wrapTime || (day.guesses||[]).some(g => g.time) || (day.unit||'main')!=='main') return;
+    if (!day || day.wrapTime || (day.guesses||[]).some(g => g.time) || ftoGame()?.bets?.length || (day.unit||'main')!=='main') return;
     if (!isCrownDay(day) && (isDerby(day) || day.crazyDay?.enabled || chainedPairs(day).length || isStealTheDay(day))) {
       toast('Turn off other Extra Rules before activating Crown Day','err');return;
     }
