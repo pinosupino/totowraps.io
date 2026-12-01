@@ -3111,7 +3111,7 @@ function updateBetCloseCountdown() {
   });
   document.querySelectorAll('[data-fto-countdown]').forEach(el=>{
     const g=ftoGame(el.dataset.ftoCountdown);
-    const diff=g?.closeAt?betCloseDiffSec({betCloseAt:g.closeAt.slice(0,5),betCloseDate:g.closeDate||el.dataset.ftoCountdown}):null;
+    const diff=ftoCloseDiff(g,el.dataset.ftoCountdown);
     el.textContent=diff===null?'--':diff<=0?'Betting closed':formatBetCloseCountdown(diff);
   });
   document.querySelectorAll('[data-boss-time-value]').forEach(el => {
@@ -5453,12 +5453,14 @@ function ftoWinPoints(g) { return g?.stealTheDay?.enabled ? 2 : 1; }
 function ftoPenalties(g) { return [...(g?.stealNoBetPenalties||[]), ...(g?.penalties||[])]; }
 function ftoDelta(g,name) { return (ftoWinners(g).some(w=>nameKey(w)===nameKey(name))?ftoWinPoints(g):0)+ftoPenalties(g).filter(p=>nameKey(p.name)===nameKey(name)).reduce((n,p)=>n+Number(p.points||0),0); }
 function ftoPointsFor(name) { return Object.values(ftoStore()).reduce((n,g)=>n+ftoDelta(g,name),0); }
+function totalPlayerScore(name) { return (Number(S.scores[name]) || 0) + ftoPointsFor(name); }
 function ftoWinsFor(name) { return Object.values(ftoStore()).filter(g=>ftoWinners(g).some(w=>nameKey(w)===nameKey(name))).length; }
 function ftoStealActive(g) { return g?.stealTheDay?.enabled===true || (!g?.result && isStealTheDay(S.today)); }
 function ftoStealSnapshot(g,bets) {
   const enabled=ftoStealActive(g);
-  const keys=new Set(bets.map(b=>nameKey(b.name)));
-  return {...g,bets,stealTheDay:enabled?{enabled:true}:null,stealNoBetPenalties:enabled?(S.playerRoster||[]).filter(p=>p.active!==false&&p.name&&!keys.has(nameKey(p.name))).map(p=>({name:p.name,points:-1,reason:'steal-no-bet'})):[]};
+  // Preserve previously booked deductions: manual refunds may already exist in scores.
+  // New FTO rounds never charge a missing-bet penalty.
+  return {...g,bets,stealTheDay:enabled?{enabled:true}:null,stealNoBetPenalties:g.stealNoBetPenalties||[]};
 }
 function ftoComplete(g,result,date) {
   const next=ftoStealSnapshot(g,g.bets||[]); next.result=result;
@@ -5467,13 +5469,17 @@ function ftoComplete(g,result,date) {
 }
 function ftoScoreLabel(g,name) { const n=ftoDelta(g,name); return n>0?'+'+n+' PT':n<0?'−'+Math.abs(n)+' PT':'OUT'; }
 
+function ftoCloseDiff(game,date) {
+  const time=normalizeHMSValue(String(game?.closeAt||'').trim());
+  const closeDate=parseDateInput(game?.closeDate||date);
+  if(!time || !closeDate) return null;
+  return dateDiffDays(localDateISO(),closeDate)*DAY_SEC+toSec(time)-nowSec();
+}
 function ftoClosed(game, date) {
   if (!game) return false;
   if (game.result) return true;
-  if (!isValidHMS(game.closeAt)) return false;
-  const today=localDateISO();
-  const closeDate=game.closeDate||date;
-  return closeDate<today || (closeDate===today && nowSec()>=toSec(game.closeAt));
+  const diff=ftoCloseDiff(game,date);
+  return diff!==null && diff<=0;
 }
 function ftoRows(game) {
   const winners=new Set(ftoWinners(game).map(nameKey));
@@ -5848,7 +5854,7 @@ document.addEventListener('click',async event=>{
   const game=store[date];
   if (action==='pill') {
     if(!game || game.result) return;
-    if(!ftoClosed(game,date)) return toast('Wait until betting closes','err');
+    if(!ftoClosed(game,date)) return toast(ftoCloseDiff(game,date)===null?'Set a valid FTO closing date and time in Settings':`FTO betting closes at ${displayDate(parseDateInput(game.closeDate||date))} ${game.closeAt.slice(0,5)}`,'err');
     if(!game.bets?.length) return toast('Import predictions first','err');
     const current=nowHMS();
     openAdminDialog({
@@ -5911,7 +5917,7 @@ document.addEventListener('click',async event=>{
     if (!game) return;
     const value=ftoFormatTime(document.getElementById('fto-result')?.value);
     if(!isValidHMS(value)) return toast('Enter a valid first take time','err');
-    if(!ftoClosed(game,date)) return toast('Wait until betting closes','err');
+    if(!ftoClosed(game,date)) return toast(ftoCloseDiff(game,date)===null?'Set a valid FTO closing date and time in Settings':`FTO betting closes at ${displayDate(parseDateInput(game.closeDate||date))} ${game.closeAt.slice(0,5)}`,'err');
     if(!game.bets?.length) return toast('Import predictions first','err');
     if(!confirm(`Confirm first take at ${value}? This awards ${ftoStealActive(game)?2:1} point(s) to each winner${ftoStealActive(game)?" and applies Steal the Day penalties":""}.`)) return;
     if(game.result) return;
@@ -5924,7 +5930,7 @@ document.addEventListener('click',async event=>{
 function getStandingsEntries() {
   const standingsPlayers = getSortedPlayerRoster().map(player => ({
     player,
-    score: (Number(S.scores[player.name]) || 0) + ftoPointsFor(player.name),
+    score: totalPlayerScore(player.name),
     wins: getBoardPlayerStats(player.name).wins + ftoWinsFor(player.name)
   })).sort((a, b) => {
     return compareRecapStandings({...a,name:a.player.name},{...b,name:b.player.name});
@@ -9541,7 +9547,7 @@ function renderStealDaySetupCard(day=S.today) {
     </div><button class="crazy-day-toggle" id="steal-day-expand" type="button" aria-label="Configure Steal the Day" aria-expanded="${_stealDayPanelOpen}"></button></div>
     <div class="steal-day-options" ${_stealDayPanelOpen?'':'hidden'}>
       <p class="mono dim">One prediction per player. At least three valid bets per round. Shared times allowed. Applies to FTO when enabled.</p>
-      <p class="mono dim">Regular winner: +2 points. Exact WRAP: +3 (including a +1 bonus). FTO: +2 even if exact. Two nearest players: −1 each. Negative scores are allowed.</p>
+      <p class="mono dim">Regular winner: +2 points. Exact WRAP: +3 (including a +1 bonus). FTO: +2 even if exact. Two nearest players: −1 each. Negative scores are allowed. Missing a WRAP bet costs 1 point; missing an FTO bet carries no new penalty.</p>
       <p class="mono dim">If the winner is first or last, the next two bets on that side lose one point each.</p>
       ${!editable?'<p class="mono dim">Settings lock when bets are confirmed. Select an unplayed Main Unit.</p>':''}
       <div class="steal-day-actions"><button type="button" class="btn ${enabled?'btn-s':'btn-p'}" id="steal-day-switch" ${editable?'':'disabled'}>${enabled?'Turn Off':'Activate Steal the Day'}</button></div>
@@ -9661,7 +9667,7 @@ ${pl.map((p, idx)=> {
     <input
       class="settings-points-input"
       type="number"
-      value="${S.scores[p.name] || 0}"
+      value="${totalPlayerScore(p.name)}"
       id="pts-${realIdx}"
       aria-label="Player points"
     >
@@ -10177,13 +10183,20 @@ async function savePlayer(idx) {
       oldName,
       newName
     );
+    for (const game of Object.values(ftoStore())) {
+      for (const entry of [...(game.bets||[]), ...(game.penalties||[]), ...(game.stealNoBetPenalties||[])]) {
+        if (nameKey(entry.name)===nameKey(oldName)) entry.name=newName;
+      }
+    }
   }
-  S.scores[newName] = newPoints;
+  // Settings edits the same combined total displayed on Board.
+  S.scores[newName] = newPoints - ftoPointsFor(newName);
   S.playerRoster[idx].active =
     activeInput.checked;
   const saved = await saveS();
   if (!saved) { restoreAfterFailedSave(prevS); return; }
   toast('Player updated!', 'ok');
+  if(document.activeElement===ptsInput) ptsInput.blur();
   render();
 }
 
