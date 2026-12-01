@@ -8399,6 +8399,7 @@ function recalculateCompletedResultsForCurrentBoundaryRule() {
   completedDays.forEach(day => {
 
     if (!day?.wrapTime) return;
+    if (displayToISO(day.date) <= "2026-12-01") return;
 
     /*
      * Le giornate importate dallo storico sono già state
@@ -10735,6 +10736,45 @@ function bindMain() {
   });
 }
 
+
+// One-time, atomic correction of the 1 December backup. Never replace live state.
+const POINTS_FIX_ID = 'pointsAudit20261201v1';
+const POINTS_FIX_SCORES = {"Alberto": [1, 0], "Alessandro R": [2, 1], "Alessia": [3, 3], "Arianna": [0, -1], "Carlo": [2, 1], "Clara": [1, 0], "Clarissa": [2, 1], "Claudia": [1, 0], "Daniele": [7, 6], "Federica": [1, 0], "Giorgio": [0, -2], "Greta": [0, -1], "Laura": [-2, -3], "Maria B": [2, 1], "Michele": [2, 1], "Olivia": [1, 0], "Pasquale": [4, 3], "Robin": [0, -1], "Silvia B": [-2, -2], "Stefano": [0, -1], "Sylvia": [0, -1], "Zoe": [0, -1]};
+const POINTS_FIX_FTO_NAMES = ["Alberto", "Alessandro R", "Alessia", "Arianna", "Carlo", "Clara", "Clarissa", "Claudia", "Daniele", "Federica", "Giorgio", "Greta", "Laura", "Maria B", "Michele", "Olivia", "Pasquale", "Robin", "Silvia B", "Stefano", "Sylvia"];
+let pointsFixRunning = false, pointsFixAttempted = false;
+function applyDecemberPointsFix(state) {
+  if (state[POINTS_FIX_ID]) return false;
+  const fto = state.ftoDays?.['2026-12-01'];
+  const day = [...(state.days || []), ...Object.values(state.liveGames || {})].find(d => d?.date === '2026-12-01' && (d.unit || 'main') === 'main' && d.wrapTime === '20:53:04');
+  const same = (a,b) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
+  if (!day || fto?.result !== '10:39:35' || !same((fto.stealNoBetPenalties || []).map(p=>p.name),POINTS_FIX_FTO_NAMES) || !same((day.penalties || []).map(p=>p.name), ['Francesca R','Francesca P','Gianluca S','Olivia'])) throw new Error('December audit: results differ from backup');
+  for (const [name,[before]] of Object.entries(POINTS_FIX_SCORES)) if ((Number(state.scores?.[name]) || 0) !== before) throw new Error('December audit: score changed for '+name);
+  for (const [name,[before,after]] of Object.entries(POINTS_FIX_SCORES)) if (before !== after) state.scores[name]=after;
+  fto.stealNoBetPenalties=[];
+  const penalty={name:'Zoe',points:-1,reason:'steal-the-day'};
+  for (const d of [...(state.days || []), ...Object.values(state.liveGames || {}), state.today]) {
+    if (d?.date === '2026-12-01' && (d.unit || 'main') === 'main' && d.wrapTime === '20:53:04' && !(d.penalties || []).some(p=>p.name==='Zoe')) d.penalties=[...(d.penalties||[]),penalty];
+  }
+  state[POINTS_FIX_ID]=true;
+  state._version=(Number(state._version)||0)+1;
+  return true;
+}
+async function maybeApplyDecemberPointsFix() {
+  if (LOCAL_TEST_MODE || !IS_ADMIN || !currentUser || !_stateReady || pointsFixRunning || pointsFixAttempted || S[POINTS_FIX_ID]) return;
+  pointsFixRunning=true; pointsFixAttempted=true;
+  try {
+    const changed=await runTransaction(db,async tx=>{
+      const snap=await tx.get(STATE_REF);
+      if(!snap.exists()) throw new Error('Missing state');
+      const state=snap.data();
+      if(!applyDecemberPointsFix(state)) return false;
+      tx.set(STATE_REF,state); return true;
+    });
+    if(changed) toast('December points audit applied','ok');
+  } catch(e) { console.error(e); toast('Points audit not applied: '+e.message,'err'); }
+  finally { pointsFixRunning=false; }
+}
+
 if (LOCAL_TEST_MODE) {
   /*
    * In locale non utilizziamo Firebase Auth.
@@ -10752,7 +10792,8 @@ if (LOCAL_TEST_MODE) {
     currentUser = user;
     authReady = true;
     render();
-    maybeSaveTerritoryRuleMigration();
+    maybeApplyDecemberPointsFix();
+    if (S[POINTS_FIX_ID]) maybeSaveTerritoryRuleMigration();
   });
 }
 
@@ -10817,7 +10858,8 @@ if (LOCAL_TEST_MODE) {
 
     try { publishRecapState(); } catch (error) { console.error("Final recap state failed", error); }
 
-    maybeSaveTerritoryRuleMigration();
+    maybeApplyDecemberPointsFix();
+    if (S[POINTS_FIX_ID]) maybeSaveTerritoryRuleMigration();
   }, (err) => {
     console.error(
       "Firestore error:",
