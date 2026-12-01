@@ -177,3 +177,12 @@ html.dark-mode .fw-today-finale .fw-celebration-launch[data-fw-today-launch]{bor
 .sec.on .fw-celebration-launch.fw-wrapped-intro{animation:fw-wrapped-intro 2.4s ease both;}
 @keyframes fw-wrapped-intro{0%{opacity:0;scale:.96}20%{opacity:1;scale:1}37%{scale:1.025}53%{scale:1}70%{scale:1.025}86%,100%{scale:1}}
 @media(prefers-reduced-motion:reduce){.sec.on .fw-celebration-launch.fw-wrapped-intro{animation:none}.fw-today-finale .fw-celebration-launch,.fw-wrapped-arrow{transition:none!important;transform:none!important;}}
+
+/* Roster: readable full-width names and independent controls, including Android. */
+#app .settings-subview .settings-row {display:grid!important;grid-template-columns: minmax(52px,70px) minmax(0,1fr) auto;grid-template-areas:'name name name' 'points active actions';gap:8px;padding:10px;align-items:center;}
+#app .settings-row .settings-name-input {grid-area:name;width:100%;min-width:0;height:44px;font-size:16px;font-weight:600;box-sizing:border-box;}
+#app .settings-row .settings-points-input {grid-area:points;width:100%;min-width:0;height:44px;font-size:16px;box-sizing:border-box;}
+#app .settings-row .settings-active-control {grid-area:active;min-width:0;min-height:44px;}
+#app .settings-row .settings-actions {grid-area:actions;justify-self:end;gap:6px;}
+#app .settings-row :is(.settings-save,.settings-delete) {width:44px;min-width:44px;height:44px;min-height:44px;}
+@media(max-width:350px){#app .settings-subview .settings-row {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'name name' 'points active' 'actions actions';}}
