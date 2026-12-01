@@ -5416,6 +5416,7 @@ function ftoStore() {
 }
 function ftoDate(day=S.today) { return displayToISO(day?.date) || localDateISO(); }
 function ftoGame(date=ftoDate()) { return ftoStore()[date] || null; }
+function activeFtoGame(date=ftoDate()) { const g=ftoGame(date); return g?.archived ? null : g; }
 function ftoTerritories(game) {
   if (game?.territoryMode === "current") return boundaries((game.bets||[]).map(b=>({...b,time:ftoBetTime(b.time).slice(0,5)})), {date:"2026-11-29"});
   const bets=[...(game?.bets||[])].filter(b=>isValidHMS(b.time)).sort((a,b)=>toSec(ftoBetTime(a.time))-toSec(ftoBetTime(b.time)));
@@ -5493,7 +5494,7 @@ function ftoRows(game) {
   }).join('');
 }
 function renderFTOSettings(date=ftoDate()) {
-  const g=ftoGame(date), isAdmin=IS_ADMIN && !!currentUser && !!S.today;
+  const g=activeFtoGame(date), isAdmin=IS_ADMIN && !!currentUser && !!S.today && !ftoGame(date)?.archived;
   return `<div class="card"><div class="card-lbl">First Take of the Day · ${g?.result?'COMPLETE':g?'ON':'OFF'}</div>${!S.today?'<p class="mono dim">Start a day first.</p>':''}</div>${isAdmin && !g?.result?`    <div class="card">
       <div class="card-lbl">Closing Bet Time</div>
       <p class="mono dim" style="margin-bottom:10px">Set when players must stop submitting bets. Players will see a countdown until guesses are pasted.</p>
@@ -5565,7 +5566,7 @@ function renderFTOCard(date=ftoDate(), admin=false) {
     <div class="card today-scroll-card"><div class="today-scroll-list" data-fto-live-rows>${hasBets?ftoLiveRows(g,date):'<p class="mono dim center">Waiting for admin to submit today’s guesses…</p>'}</div></div>`;
 }
 function tickFTOLive() {
-  const g=ftoGame(ftoDate());
+  const g=activeFtoGame(ftoDate());
   if(!g || g.result || !g.bets?.length) return;
   const cur=nowSec(), slices=ftoTerritories(g), next=slices.find(x=>x.end>=cur);
   const el=document.querySelector('[data-fto-elimination]');
@@ -5755,7 +5756,7 @@ let _todayGameMode = 'wrap';
 function mountFTOSections() {
   if(!S.today) return;
   document.querySelectorAll('.sec[data-view="today"]').forEach(sec=>{
-    const game=ftoGame(ftoDate());
+    const game=activeFtoGame(ftoDate());
     const admin=IS_ADMIN && !!currentUser;
     if(!game) return;
     const host=document.createElement('div');
@@ -5835,7 +5836,7 @@ document.addEventListener('click',async event=>{
   const date=nowButton?.dataset.ftoConfirmNow||manualButton?.dataset.ftoConfirmManual;
   if(date!==ftoDate()) return;
   const store=ftoStore(), game=store[date];
-  if(!game || game.result || !ftoClosed(game,date) || !game.bets?.length) return;
+  if(!game || game.archived || game.result || !ftoClosed(game,date) || !game.bets?.length) return;
   const value=nowButton?.dataset.ftoValue||document.getElementById('admin-fto-result-input')?.value;
   const normalized=ftoFormatTime(value);
   if(!isValidHMS(normalized)) return toast('Enter a valid HH:MM:SS time','err');
@@ -5853,6 +5854,7 @@ document.addEventListener('click',async event=>{
   if (date!==ftoDate()) return;
   const store=ftoStore();
   const game=store[date];
+  if(game?.archived) return toast('FTO already archived. Use History to review it.','err');
   if (action==='pill') {
     if(!game || game.result) return;
     if(!ftoClosed(game,date)) return toast(ftoCloseDiff(game,date)===null?'Set a valid FTO closing date and time in Settings':`FTO betting closes at ${displayDate(parseDateInput(game.closeDate||date))} ${game.closeAt.slice(0,5)}`,'err');
@@ -5870,6 +5872,7 @@ document.addEventListener('click',async event=>{
     return;
   } else if(action==='cancel' || action==='toggle') {
     const previous=cloneState();
+    if(game?.result) return toast('Completed FTO can only be deleted from History.','err');
     if(action==='cancel') {
       if(!game || !confirm('Cancel FTO bets, closing time and result? WRAP is unchanged.')) return;
       store[date]={bets:[]};
@@ -8975,6 +8978,11 @@ async function archiveCurrentLiveUnit() {
 
   // Same date and unit may occur multiple times; each completed game
   // is a distinct history record.
+  const morning = ftoGame(currentDate);
+  if(currentUnit==='main' && morning && !morning.archived) {
+    if(!morning.result) { toast('Complete or cancel FTO before archiving the day.','err'); return false; }
+    ftoStore()[currentDate]={...morning,archived:true};
+  }
   S.days.push(JSON.parse(JSON.stringify(currentGame)));
 
   /*
@@ -9633,11 +9641,11 @@ function bindCrownDaySettings() {
 
 let extraRuleOpen='';
 function renderExtraRules() {
-  const d=S.today, g=ftoGame();
+  const d=S.today, g=activeFtoGame();
   _crazyDayPanelOpen=extraRuleOpen==='crazy'; _chainedPanelOpen=extraRuleOpen==='chained';
   _stealDayPanelOpen=extraRuleOpen==='steal'; _crownDayPanelOpen=extraRuleOpen==='crown'; _bossPanelOpen=extraRuleOpen==='boss';
   const rules=[['fto','First Take of the Day',!!g,renderFTOSettings()],['crazy','Crazy Day',!!getCrazyDayConfig(d),renderCrazyDaySetupCard(d)],['chained','Chained Together',!!chainedPairs(d).length,renderChainedSetupCard(d)],['derby','TotoDerby',isDerby(d),derbySettings(d)],['steal','Steal the Day',isStealTheDay(d),renderStealDaySetupCard(d)],['crown','Crown Day',isCrownDay(d),renderCrownDaySetupCard(d)],['boss','Fight the Boss',!!bossConfig(d),renderBossSetupCard(d)]];
-  return rules.map(([id,label,on,body])=>`<div class="extra-rule-header"><button type="button" data-extra-open="${id}" aria-expanded="${extraRuleOpen===id}">${label} ${extraRuleOpen===id?'▴':'▾'}</button>${id==='fto'?`<button style="flex:0" class="extra-status ${on?'on':'off'}" data-fto-action="toggle" data-fto-date="${esc(ftoDate())}" ${d?'':'disabled'}>${on?'ON':'OFF'}</button>`:`<span class="extra-status ${on?'on':'off'}">${on?'ON':'OFF'}</span>`}</div><div class="extra-rule-panel" ${extraRuleOpen===id?'':'hidden'}>${body}${id==='fto'&&g?`<div class="center mt8"><button class="btn btn-d" data-fto-action="cancel" data-fto-date="${esc(ftoDate())}">Cancel FTO</button></div>`:''}</div>`).join('');
+  return rules.map(([id,label,on,body])=>`<div class="extra-rule-header"><button type="button" data-extra-open="${id}" aria-expanded="${extraRuleOpen===id}">${label} ${extraRuleOpen===id?'▴':'▾'}</button>${id==='fto'?`<button style="flex:0" class="extra-status ${on?'on':'off'}" data-fto-action="toggle" data-fto-date="${esc(ftoDate())}" ${d&&!ftoGame()?.archived?'':'disabled'}>${on?'ON':'OFF'}</button>`:`<span class="extra-status ${on?'on':'off'}">${on?'ON':'OFF'}</span>`}</div><div class="extra-rule-panel" ${extraRuleOpen===id?'':'hidden'}>${body}${id==='fto'&&g?`<div class="center mt8"><button class="btn btn-d" data-fto-action="cancel" data-fto-date="${esc(ftoDate())}">Cancel FTO</button></div>`:''}</div>`).join('');
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-extra-open]');if(!b)return;extraRuleOpen=extraRuleOpen===b.dataset.extraOpen?'':b.dataset.extraOpen;
   _crazyDayPanelOpen=extraRuleOpen==='crazy'; _chainedPanelOpen=extraRuleOpen==='chained'; _stealDayPanelOpen=extraRuleOpen==='steal'; _crownDayPanelOpen=extraRuleOpen==='crown'; _bossPanelOpen=extraRuleOpen==='boss';
@@ -10741,6 +10749,28 @@ function bindMain() {
 const POINTS_FIX_ID = 'pointsAudit20261201v1';
 const POINTS_FIX_SCORES = {"Alberto": [1, 0], "Alessandro R": [2, 1], "Alessia": [3, 3], "Arianna": [0, -1], "Carlo": [2, 1], "Clara": [1, 0], "Clarissa": [2, 1], "Claudia": [1, 0], "Daniele": [7, 6], "Federica": [1, 0], "Giorgio": [0, -2], "Greta": [0, -1], "Laura": [-2, -3], "Maria B": [2, 1], "Michele": [2, 1], "Olivia": [1, 0], "Pasquale": [4, 3], "Robin": [0, -1], "Silvia B": [-2, -2], "Stefano": [0, -1], "Sylvia": [0, -1], "Zoe": [0, -1]};
 const POINTS_FIX_FTO_NAMES = ["Alberto", "Alessandro R", "Alessia", "Arianna", "Carlo", "Clara", "Clarissa", "Claudia", "Daniele", "Federica", "Giorgio", "Greta", "Laura", "Maria B", "Michele", "Olivia", "Pasquale", "Robin", "Silvia B", "Stefano", "Sylvia"];
+const FTO_RECOVERY_ID='ftoRecovery20261201v1';
+const FTO_RECOVERY_RECORD={"penalties":[{"reason":"steal-the-day","name":"Gianluca S","points":-1},{"points":-1,"name":"Francesca P","reason":"steal-the-day"}],"result":"10:39:35","stealTheDay":{"enabled":true},"closeDate":"2026-12-01","stealNoBetPenalties":[],"closeAt":"09:30:00","territoryMode":"current","bets":[{"time":"10:23:00","name":"Gianluca G"},{"time":"10:25:00","name":"Chiara"},{"time":"10:34:00","name":"Yasmine"},{"name":"Matilde","time":"10:34:00"},{"name":"Tabata","time":"10:35:00"},{"time":"10:36:00","name":"Mattia"},{"time":"10:37:00","name":"Cecilia"},{"name":"Gianluca S","time":"10:38:00"},{"name":"Justine","time":"10:39:00"},{"name":"Francesca P","time":"10:41:00"},{"name":"Giorgia","time":"10:42:00"},{"name":"Aurora","time":"10:43:00"},{"name":"Sofia","time":"10:43:00"},{"name":"Flaminia","time":"10:46:00"},{"time":"10:47:00","name":"Giulia"},{"time":"10:47:00","name":"Zoe"},{"name":"Lorenzo","time":"10:47:00"},{"time":"10:48:00","name":"Luigi"},{"name":"Giacomo","time":"10:48:00"},{"name":"Emma","time":"10:52:00"},{"name":"Maria M","time":"10:55:00"},{"time":"10:55:00","name":"Emiliano"},{"time":"10:56:00","name":"Willy"},{"name":"Francesca R","time":"10:57:00"},{"time":"11:00:00","name":"Silvia F"},{"name":"Yonas","time":"11:00:00"},{"name":"Alice","time":"11:00:00"},{"name":"Giulio","time":"11:04:00"},{"time":"11:05:00","name":"Paola"},{"time":"11:06:00","name":"Vanessa"},{"name":"Maria Claudia","time":"11:08:00"},{"name":"Domenico","time":"11:11:00"},{"time":"11:13:00","name":"Pippi"},{"name":"Ludovica","time":"11:23:00"}],"archived":true};
+function recoverDecemberFto(state) {
+  if(state[FTO_RECOVERY_ID]) return false;
+  const day=(state.days||[]).find(d=>d.wrapDate==='2026-12-01' && d.wrapTime==='20:53:04' && (d.unit||'main')==='main');
+  if(!day || state.ftoDays?.['2026-12-01']) return false;
+  if(!state[POINTS_FIX_ID]) {
+    // The second backup already includes Zoe's WRAP deduction; do not charge it again.
+    for(const [name,[before,after]] of Object.entries(POINTS_FIX_SCORES)) {
+      const expected=name==='Zoe'?after:before;
+      if((Number(state.scores?.[name])||0)!==expected) throw new Error('Recovery: score changed for '+name);
+    }
+    if(!(day.penalties||[]).some(p=>p.name==='Zoe'&&p.points===-1)) throw new Error('Recovery: Zoe penalty missing');
+    for(const [name,[before,after]] of Object.entries(POINTS_FIX_SCORES)) state.scores[name]=after;
+    state[POINTS_FIX_ID]=true;
+  }
+  state.ftoDays={...(state.ftoDays||{}),'2026-12-01':JSON.parse(JSON.stringify(FTO_RECOVERY_RECORD))};
+  state[FTO_RECOVERY_ID]=true;
+  state._version=(Number(state._version)||0)+1;
+  return true;
+}
+
 let pointsFixRunning = false, pointsFixAttempted = false;
 function applyDecemberPointsFix(state) {
   if (state[POINTS_FIX_ID]) return false;
@@ -10760,14 +10790,14 @@ function applyDecemberPointsFix(state) {
   return true;
 }
 async function maybeApplyDecemberPointsFix() {
-  if (LOCAL_TEST_MODE || !IS_ADMIN || !currentUser || !_stateReady || pointsFixRunning || pointsFixAttempted || S[POINTS_FIX_ID]) return;
+  if (LOCAL_TEST_MODE || !IS_ADMIN || !currentUser || !_stateReady || pointsFixRunning || pointsFixAttempted || (S[POINTS_FIX_ID] && S[FTO_RECOVERY_ID])) return;
   pointsFixRunning=true; pointsFixAttempted=true;
   try {
     const changed=await runTransaction(db,async tx=>{
       const snap=await tx.get(STATE_REF);
       if(!snap.exists()) throw new Error('Missing state');
       const state=snap.data();
-      if(!applyDecemberPointsFix(state)) return false;
+      if(!recoverDecemberFto(state) && !applyDecemberPointsFix(state)) return false;
       tx.set(STATE_REF,state); return true;
     });
     if(changed) toast('December points audit applied','ok');
