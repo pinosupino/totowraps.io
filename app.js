@@ -2767,7 +2767,8 @@ function stealDayVictims(guesses, winnerNames, day, wrapTime) {
     const extras = before.slice(n).concat(after.slice(n));
     selected.push(...extras.slice(0,remaining));
   }
-  return selected.map(g => ({name:g.name,points:-1,reason:'steal-the-day'}));
+  const selectedSecs = new Set(selected.map(g => g.sec));
+  return bets.filter(g => selectedSecs.has(g.sec) && !winnerKeys.has(nameKey(g.name))).map(g => ({name:g.name,points:-1,reason:'steal-the-day'}));
 }
 
 function getDayScoring(day=S.today) {
@@ -5460,7 +5461,7 @@ function ftoStealSnapshot(g,bets) {
   const enabled=ftoStealActive(g);
   // Preserve previously booked deductions: manual refunds may already exist in scores.
   // New FTO rounds never charge a missing-bet penalty.
-  return {...g,bets,stealTheDay:enabled?{enabled:true}:null,stealNoBetPenalties:g.stealNoBetPenalties||[]};
+  return {...g,bets,stealTheDay:enabled?{enabled:true}:null,stealNoBetPenalties:[]};
 }
 function ftoComplete(g,result,date) {
   const next=ftoStealSnapshot(g,g.bets||[]); next.result=result;
@@ -9543,11 +9544,11 @@ function renderStealDaySetupCard(day=S.today) {
   return `<div class="card steal-day-card${_stealDayPanelOpen?' expanded':''}">
     <div class="crazy-day-top"><div class="crazy-day-title">
       <strong>Steal the Day · ${enabled?'ON':'OFF'}</strong>
-      <span>Shared bets allowed. Each winner gets +2 (exact WRAP +3); N winners steal from N bets on each side (spillover at the edges).</span>
+      <span>Shared bets allowed. Each winner gets +2 (exact WRAP +3); N winners select N bets on each side (spillover at the edges). All players sharing a selected time lose one point; winner rewards stay fixed.</span>
     </div><button class="crazy-day-toggle" id="steal-day-expand" type="button" aria-label="Configure Steal the Day" aria-expanded="${_stealDayPanelOpen}"></button></div>
     <div class="steal-day-options" ${_stealDayPanelOpen?'':'hidden'}>
       <p class="mono dim">One prediction per player. At least three valid bets per round. Shared times allowed. Applies to FTO when enabled.</p>
-      <p class="mono dim">Regular winner: +2 points. Exact WRAP: +3 (including a +1 bonus). FTO: +2 even if exact. Two nearest players: −1 each. Negative scores are allowed. Missing a WRAP bet costs 1 point; missing an FTO bet carries no new penalty.</p>
+      <p class="mono dim">Regular winner: +2 points. Exact WRAP: +3 (including a +1 bonus). FTO: +2 even if exact. Selected losing bets: −1 each, including all players sharing a selected time. Negative scores are allowed. Missing a WRAP bet costs 1 point; missing an FTO bet carries no new penalty.</p>
       <p class="mono dim">If the winner is first or last, the next two bets on that side lose one point each.</p>
       ${!editable?'<p class="mono dim">Settings lock when bets are confirmed. Select an unplayed Main Unit.</p>':''}
       <div class="steal-day-actions"><button type="button" class="btn ${enabled?'btn-s':'btn-p'}" id="steal-day-switch" ${editable?'':'disabled'}>${enabled?'Turn Off':'Activate Steal the Day'}</button></div>
