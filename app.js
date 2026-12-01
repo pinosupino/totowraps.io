@@ -2866,7 +2866,9 @@ function calcWinner(guesses, wrapHMSInput, day=S.today) {
 
   const firstWinnerGuess = guesses.find(g => g.name === winnerName);
 
-  const points = isStealTheDay(day) ? 2 : (
+  const points = isStealTheDay(day) ? (
+    (!day.wrapTime || day.stealWrapExactBonus === true) && isExactBetForWrap(firstWinnerGuess, wrapHMSInput, day) ? 3 : 2
+  ) : (
     isExactBetForWrap(firstWinnerGuess, wrapHMSInput, day)
       ? scoring.perfectPoints
       : scoring.regularPoints
@@ -3851,7 +3853,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
       ${bossTodayCard(t)}
       ${renderCrazyDayIndicator(t)}
 
-      ${isStealTheDay(t) ? '<div class="steal-day-indicator">STEAL THE DAY · Shared bets allowed · Winner steals 2 points</div>' : ''}
+      ${isStealTheDay(t) ? '<div class="steal-day-indicator">STEAL THE DAY · Shared bets allowed · Winner steals 2 points · Exact WRAP +1 bonus</div>' : ''}
       ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder: ${esc(t.crownDay.holder)} · Neighbor win bonus +1</div>` : ''}
       
       ${fridayBanner}
@@ -7367,6 +7369,7 @@ async function confirmTodayWrap(wrapTime, wrapDate = '') {
    */
   currentGame.wrapDate =
     normalizedWrapDate;
+  if (isStealTheDay(currentGame)) currentGame.stealWrapExactBonus = true;
 
   const {
     winner,
@@ -9534,11 +9537,11 @@ function renderStealDaySetupCard(day=S.today) {
   return `<div class="card steal-day-card${_stealDayPanelOpen?' expanded':''}">
     <div class="crazy-day-top"><div class="crazy-day-title">
       <strong>Steal the Day · ${enabled?'ON':'OFF'}</strong>
-      <span>Shared bets allowed. Each winner gets +2; N winners steal from N bets on each side (spillover at the edges).</span>
+      <span>Shared bets allowed. Each winner gets +2 (exact WRAP +3); N winners steal from N bets on each side (spillover at the edges).</span>
     </div><button class="crazy-day-toggle" id="steal-day-expand" type="button" aria-label="Configure Steal the Day" aria-expanded="${_stealDayPanelOpen}"></button></div>
     <div class="steal-day-options" ${_stealDayPanelOpen?'':'hidden'}>
       <p class="mono dim">One prediction per player. At least three valid bets per round. Shared times allowed. Applies to FTO when enabled.</p>
-      <p class="mono dim">Regular or exact winner: +2 points. Two nearest players: −1 each. Negative scores are allowed. No other points are awarded.</p>
+      <p class="mono dim">Regular winner: +2 points. Exact WRAP: +3 (including a +1 bonus). FTO: +2 even if exact. Two nearest players: −1 each. Negative scores are allowed.</p>
       <p class="mono dim">If the winner is first or last, the next two bets on that side lose one point each.</p>
       ${!editable?'<p class="mono dim">Settings lock when bets are confirmed. Select an unplayed Main Unit.</p>':''}
       <div class="steal-day-actions"><button type="button" class="btn ${enabled?'btn-s':'btn-p'}" id="steal-day-switch" ${editable?'':'disabled'}>${enabled?'Turn Off':'Activate Steal the Day'}</button></div>
