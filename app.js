@@ -3135,6 +3135,15 @@ function tickClock() {
   // Update all clocks on the page
   document.querySelectorAll('.js-clock').forEach(el => el.textContent = t);
   updateBetCloseCountdown();
+  // Switch only the FTO header at its own deadline; keep the list and scroll position.
+  document.querySelectorAll('[data-fto-open-card]').forEach(card=>{
+    const date=card.dataset.ftoOpenCard, g=ftoGame(date);
+    if(!g || !ftoClosed(g,date)) return;
+    const template=document.createElement('template');
+    template.innerHTML=renderFTOCard(date,IS_ADMIN);
+    const header=template.content.querySelector('.today-adaptive-header');
+    if(header) card.closest('.today-adaptive-header').replaceChildren(...header.childNodes);
+  });
   tickFTOLive();
   
   const countdownEl = document.getElementById('next-out-countdown');
@@ -5556,13 +5565,23 @@ function renderFTOCard(date=ftoDate(), admin=false) {
   if(!g) return '';
   const live=!g.result, hasBets=!!g.bets?.length;
   const clock= isAdmin&&live ? `<button class="big-clock js-clock admin-clock-trigger" type="button" data-fto-action="pill" data-fto-date="${esc(date)}">${esc(nowHMS())}</button>` : `<div class="big-clock${live?' js-clock':''}">${esc(g.result||nowHMS())}</div>`;
-  return `<div class="today-adaptive-header"><div class="card">
+  const closeDiff=ftoCloseDiff(g,date);
+  const bettingOpen=live && closeDiff!==null && closeDiff>0;
+  const liveHeader=`<div class="card">
     ${isAdmin?'<div class="card-lbl">FIRST TAKE OF THE DAY</div>':''}
     <div style="display:flex;align-items:center;justify-content:center">${clock}</div>
     <div class="big-clock-lbl">${isAdmin?esc(displayDate(date))+' · ':''}${live?'Live Time'+(isAdmin?' · Tap to First Take':''):'First Take of the Day'}</div>
     ${live&&hasBets?'<div class="countdown-txt" data-fto-elimination></div>':''}
     ${live&&!hasBets?`<p class="mono dim center" data-fto-countdown="${esc(date)}">--</p>`:''}
-    </div></div>
+    </div>`;
+  return `<div class="today-adaptive-header">
+    ${bettingOpen?`<div class="card bet-close-card is-open fto-bet-close-card" data-fto-open-card="${esc(date)}">
+      <div class="card-lbl">Bets Close At</div>
+      <div class="bet-close-time">${esc(g.closeAt.slice(0,5))}</div>
+      <p class="mono dim center">Time left to bet</p>
+      <div class="bet-close-countdown" data-fto-countdown="${esc(date)}">${formatBetCloseCountdown(closeDiff)}</div>
+    </div>`:liveHeader}
+    </div>
     <div class="card today-scroll-card"><div class="today-scroll-list" data-fto-live-rows>${hasBets?ftoLiveRows(g,date):'<p class="mono dim center">Waiting for admin to submit today’s guesses…</p>'}</div></div>`;
 }
 function tickFTOLive() {

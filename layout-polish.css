@@ -200,3 +200,10 @@ html.dark-mode [data-today-panel="fto"] > .today-adaptive-header > .card .big-cl
   -webkit-text-fill-color: #FFF6DA !important;
   text-shadow: none !important;
 }
+
+/* FTO deadline uses WRAP geometry with the FTO palette. */
+html [data-today-panel="fto"] > .today-adaptive-header > .fto-bet-close-card.is-open {
+ background:#A94A4A!important;background-image:none!important;border-color:#A94A4A!important;color:#FFF6DA!important;
+}
+html [data-today-panel="fto"] .fto-bet-close-card.is-open::before {background:none!important;}
+html [data-today-panel="fto"] .fto-bet-close-card :is(.bet-close-time,.bet-close-countdown,.card-lbl,p) {color:#FFF6DA!important;-webkit-text-fill-color:#FFF6DA!important;}
