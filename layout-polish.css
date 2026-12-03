@@ -186,3 +186,17 @@ html.dark-mode .fw-today-finale .fw-celebration-launch[data-fw-today-launch]{bor
 #app .settings-row .settings-actions {grid-area:actions;justify-self:end;gap:6px;}
 #app .settings-row :is(.settings-save,.settings-delete) {width:44px;min-width:44px;height:44px;min-height:44px;}
 @media(max-width:350px){#app .settings-subview .settings-row {grid-template-columns:minmax(0,1fr) auto;grid-template-areas:'name name' 'points active' 'actions actions';}}
+
+/* FTO clock: preserve the light-theme identity over Android dark fallback. */
+html.dark-mode [data-today-panel="fto"] > .today-adaptive-header > .card {
+  background: #A94A4A !important;
+  background-image: none !important;
+  border-color: #A94A4A !important;
+  box-shadow: none !important;
+  color: #FFF6DA !important;
+}
+html.dark-mode [data-today-panel="fto"] > .today-adaptive-header > .card .big-clock {
+  color: #FFF6DA !important;
+  -webkit-text-fill-color: #FFF6DA !important;
+  text-shadow: none !important;
+}
