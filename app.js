@@ -1566,7 +1566,7 @@ function recapModeDetails(name, entries) {
   const ps=d.penalties||[];
   if(name==='First Take of the Day'){points+=winners.length*ftoWinPoints(d);for(const n of winners){add(totals,n);if((d.bets||[]).some(b=>b.name===n&&ftoBetTime(b.time).slice(0,5)===d.result.slice(0,5)))exact++;}}
   else if(name==='Steal the Day'){for(const p of ps.filter(p=>p.reason==='steal-the-day')){points+=Math.abs(p.points);add(victims,p.name,Math.abs(p.points));}for(const n of winners)add(totals,n);}
-  else if(name==='Crown'){add(holders,d.crownDay?.holder);for(const p of ps.filter(p=>p.reason==='crown-day-bonus'))points+=Number(p.points)||0;}
+  else if(name==='Crown'){for(const holder of crownHolders(d))add(holders,holder);for(const p of ps.filter(p=>p.reason==='crown-day-bonus'))points+=Number(p.points)||0;}
   else if(name==='Chained Together'){for(const pair of chainedPairs(d)){pairCount++;if(pair.every(n=>didPlayerWinDay(n,d))){const v=2*(Number(d.points)||0);points+=v;const label=[...pair].sort().join(' & ');winningPairs.add(label);add(pairs,label,v);}}}
   else if(name==='TotoDerby'){const teams=new Set(winners.map(n=>derbyTeam(d,n)));if(teams.has('green'))green++;if(teams.has('yellow'))yellow++;points+=winners.length*(Number(d.points)||0)+ps.filter(p=>p.reason==='derby-team').reduce((a,p)=>a+Number(p.points||0),0);for(const n of winners)add(totals,n);}
   else if(name==='Fight the Boss'){for(const p of ps){if(p.reason==='boss-win'){bossWin++;add(totals,p.name);}if(p.reason==='boss-loss')bossLoss++;}}
@@ -2709,32 +2709,47 @@ function getCrazyDayConfig(day=S.today) {
 function isCrownDay(day=S.today) {
   return day?.crownDay?.enabled === true;
 }
-function previousCrownWinner(day=S.today) {
+function previousCrownWinners(day=S.today) {
   const date = displayToISO(day?.date);
   const entries = getHistoryEntries().filter(entry =>
     entry?.wrapTime && (entry.unit || 'main') === 'main' &&
     displayToISO(entry.date) < date
   );
   const previous = entries[entries.length - 1];
-  if (!previous || previous.noWinner) return null;
+  if (!previous || previous.noWinner) return [];
   const names = Array.isArray(previous.winners) && previous.winners.length
     ? previous.winners.map(w => typeof w === 'string' ? w : w?.name).filter(Boolean)
     : (previous.winner ? [previous.winner] : []);
-  return names.length === 1 ? names[0] : null;
+  return uniqueCrownNames(names);
 }
-function crownDayBonus(guesses, winnerName, day, wrapTime) {
-  if (!isCrownDay(day) || !winnerName) return [];
-  const holder = day.crownDay.holder;
-  if (!holder || nameKey(holder) === nameKey(winnerName)) return [];
+function uniqueCrownNames(names) {
+  return [...new Map(names.filter(Boolean).map(n => [nameKey(n), n])).values()];
+}
+function crownHolders(day) {
+  const cfg = day?.crownDay;
+  return uniqueCrownNames(Array.isArray(cfg?.holders) ? cfg.holders : [cfg?.holder]);
+}
+function crownDayBonus(guesses, winnerNames, day, wrapTime) {
+  if (!isCrownDay(day)) return [];
+  const winners = new Set((Array.isArray(winnerNames) ? winnerNames : [winnerNames]).filter(Boolean).map(nameKey));
   const reference = wrapTimelineSec(wrapTime, day);
   const bets = (guesses || []).filter(g => g?.name && g?.time)
     .map(g => ({name:g.name,sec:betTimelineSec(g,reference)}))
     .sort((a,b) => a.sec-b.sec);
-  const index = bets.findIndex(g => nameKey(g.name) === nameKey(holder));
-  if (index < 0) return [];
-  const neighborIndices = [index-1,index+1].filter(i => i >= 0 && i < bets.length);
-  return neighborIndices.some(i => nameKey(bets[i].name) === nameKey(winnerName))
-    ? [{name:holder,points:1,reason:'crown-day-bonus'}] : [];
+  const holders = new Set(crownHolders(day).map(nameKey));
+  const awarded = new Map();
+  for (let i = 0; i < bets.length;) {
+    if (!holders.has(nameKey(bets[i].name))) { i++; continue; }
+    const start = i;
+    while (i < bets.length && holders.has(nameKey(bets[i].name))) i++;
+    const chain = bets.slice(start, i);
+    const triggered = [bets[start-1], ...chain, bets[i]].some(g => g && winners.has(nameKey(g.name)));
+    if (triggered) for (const g of chain) {
+      const key = nameKey(g.name);
+      if (!winners.has(key)) awarded.set(key, {name:g.name,points:1,reason:'crown-day-bonus'});
+    }
+  }
+  return [...awarded.values()];
 }
 
 function isStealTheDay(day=S.today) {
@@ -2888,7 +2903,7 @@ function calcWinner(guesses, wrapHMSInput, day=S.today) {
     penalties: (isStealTheDay(day)
       ? stealDayVictims(guesses, winningSlice.names, day, wrapHMSInput)
       : isCrownDay(day)
-        ? crownDayBonus(guesses, winnerName, day, wrapHMSInput)
+        ? crownDayBonus(guesses, winningSlice.names, day, wrapHMSInput)
         : calcCrazyDayPenalties(guesses, wrapHMSInput, day, false, winningSlice.names))
       .concat(bossBonuses(guesses,wrapHMSInput,day))
 
@@ -3864,7 +3879,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
       ${renderCrazyDayIndicator(t)}
 
       ${isStealTheDay(t) ? '<div class="steal-day-indicator">STEAL THE DAY · Shared bets allowed · Winner steals 2 points · Exact WRAP +1 bonus</div>' : ''}
-      ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder: ${esc(t.crownDay.holder)} · Neighbor win bonus +1</div>` : ''}
+      ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder${crownHolders(t).length===1?'':'s'}: ${esc(crownHolders(t).join(', '))} · Crown Chain Bonus +1</div>` : ''}
       
       ${fridayBanner}
       <div class="card today-scroll-card">${isDerby(t)?'':'<div class="card-lbl">Results</div>'}
@@ -3881,7 +3896,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
               ${g.time && !fto ? st.pill : ''}
             </div>
             ${g.time ? `
-	              <div class="row-time${isCrownDay(t) && nameKey(g.name) === nameKey(t.crownDay.holder) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
+	              <div class="row-time${isCrownDay(t) && crownHolders(t).some(h => nameKey(g.name) === nameKey(h)) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
 	              <div class="badge ${penaltyStatus ? penaltyStatus.cls : 'b-out'}">${penaltyStatus ? penaltyStatus.text : 'OUT'}</div>
             ` : `<div class="badge b-missing${penalty?.reason === 'missed-bet' ? ' b-missing-penalty' : ''}">${CUSTOM_UI_TEXT.forgotBet}</div>`}
           </div>`;
@@ -3904,7 +3919,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
   </${winnerCloseTag}>
   ${renderCrazyDayIndicator(t)}
 
-  ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder: ${esc(t.crownDay.holder)} · Neighbor win bonus +1</div>` : ''}
+  ${isCrownDay(t) ? `<div class="crown-day-indicator">👑 CROWN DAY · Crown Holder${crownHolders(t).length===1?'':'s'}: ${esc(crownHolders(t).join(', '))} · Crown Chain Bonus +1</div>` : ''}
   ${fridayBanner}
   <div class="card today-scroll-card">${isDerby(t)?'':'<div class="card-lbl">Results</div>'}
     <div class="today-scroll-list">
@@ -3928,7 +3943,7 @@ function renderCompletedToday(t, canStartNextDay=false) {
             ${prob.text}
           </div>
           
-          <div class="row-time${isCrownDay(t) && nameKey(g.name) === nameKey(t.crownDay.holder) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
+          <div class="row-time${isCrownDay(t) && crownHolders(t).some(h => nameKey(g.name) === nameKey(h)) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
           
           <div class="badge ${isWinner ? 'b-win' : (penaltyStatus ? penaltyStatus.cls : 'b-out')}">
             ${isWinner ? 'WIN' : (penaltyStatus ? penaltyStatus.text : 'OUT')}
@@ -4298,7 +4313,7 @@ function renderActiveTodayRows(t, sg, out, slices, fto=false) {
           ${prob.text}
         </div>
 
-	        <div class="row-time${isCrownDay(t) && nameKey(g.name) === nameKey(t.crownDay.holder) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
+	        <div class="row-time${isCrownDay(t) && crownHolders(t).some(h => nameKey(g.name) === nameKey(h)) ? ' crown-holder-gold-glow' : ''}">${esc(g.time)}</div>
 
 	        ${!fto && !isOut && IS_ADMIN && S.today && !S.today.wrapTime
           ? `<button class="badge b-in current-bet-edit-action" id="st-${playerId}" type="button" data-current-bet-player="${esc(g.name)}" aria-label="Edit ${esc(g.name)} bet">IN</button>`
@@ -9614,18 +9629,18 @@ let _crownDayPanelOpen = false;
 function renderCrownDaySetupCard(day=S.today) {
   const enabled = isCrownDay(day);
   const editable = !!(day && (day.unit || 'main') === 'main' && !day.wrapTime && !(day.guesses||[]).some(g => g.time));
-  const holder = enabled ? day.crownDay.holder : previousCrownWinner(day);
+  const holders = enabled ? crownHolders(day) : previousCrownWinners(day);
   return `<div class="card crown-day-card${_crownDayPanelOpen?' expanded':''}">
     <div class="crazy-day-top"><div class="crazy-day-title">
       <strong>Crown Day · ${enabled?'ON':'OFF'}</strong>
-      <span>The previous Main Unit winner earns +1 if their own bet or a direct neighbor wins.</span>
+      <span>Consecutive Crown Holders share a +1 bonus if a neighboring bet or a member of their chain wins.</span>
     </div><button class="crazy-day-toggle" id="crown-day-expand" type="button" aria-label="Configure Crown Day" aria-expanded="${_crownDayPanelOpen}"></button></div>
     <div class="crown-day-options" ${_crownDayPanelOpen?'':'hidden'}>
-      <p class="mono dim">Crown Holder: <strong>${holder ? esc(holder) : 'No eligible previous-day winner'}</strong></p>
-      <p class="mono dim">If a neighboring bet wins, the actual winner receives normal points and the Crown Holder receives +1, even on an Exact Wrap.</p>
-      <p class="mono dim">If the Crown Holder wins with their own bet, they receive only their normal win points. The first and last bets have just one neighbor.</p>
+      <p class="mono dim">Crown Holder${holders.length===1?'':'s'}: <strong>${holders.length ? esc(holders.join(', ')) : 'No eligible previous-day winner'}</strong></p>
+      <p class="mono dim">Consecutive Crown Holders form a chain. If a bet immediately outside the chain or a member of the chain wins, each non-winning holder in the chain receives +1. A non-holder breaks the chain.</p>
+      <p class="mono dim">Winning Crown Holders receive only their normal win points. Each other holder can receive at most +1. A chain at either end of the list has only one outside neighbor.</p>
       ${!editable?'<p class="mono dim">Settings lock when bets are confirmed. Select an unplayed Main Unit.</p>':''}
-      <div class="crown-day-actions"><button type="button" class="btn ${enabled?'btn-s':'btn-p'}" id="crown-day-switch" ${editable && (enabled || holder)?'':'disabled'}>${enabled?'Turn Off':'Activate Crown Day'}</button></div>
+      <div class="crown-day-actions"><button type="button" class="btn ${enabled?'btn-s':'btn-p'}" id="crown-day-switch" ${editable && (enabled || holders.length)?'':'disabled'}>${enabled?'Turn Off':'Activate Crown Day'}</button></div>
     </div>
   </div>`;
 }
@@ -9648,10 +9663,10 @@ function bindCrownDaySettings() {
     if (!isCrownDay(day) && (isDerby(day) || day.crazyDay?.enabled || chainedPairs(day).length || isStealTheDay(day))) {
       toast('Turn off other Extra Rules before activating Crown Day','err');return;
     }
-    const holder = isCrownDay(day) ? null : previousCrownWinner(day);
-    if (!isCrownDay(day) && !holder) {toast('No eligible previous Main Unit winner','err');return;}
+    const holders = isCrownDay(day) ? [] : previousCrownWinners(day);
+    if (!isCrownDay(day) && !holders.length) {toast('No eligible previous Main Unit winner','err');return;}
     const previous = cloneState();
-    day.crownDay = isCrownDay(day) ? null : {enabled:true,holder};
+    day.crownDay = isCrownDay(day) ? null : {enabled:true,holders};
     if (!await saveS()) {restoreAfterFailedSave(previous);return;}
     toast(isCrownDay(day)?'Crown Day activated':'Crown Day turned off','ok');
     render();
